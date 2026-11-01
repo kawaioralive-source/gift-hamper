@@ -5,6 +5,8 @@ import { getSessionUser } from '@/lib/auth';
 import { sanitizeText } from '@/lib/sanitize';
 import { ZodError } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
+import { cookies } from 'next/headers';
+import { isSupabaseOffline } from '@/lib/supabase/server';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,49 +16,63 @@ export async function POST(request: NextRequest) {
 
     const sanitizedName = sanitizeText(validated.name);
     const sanitizedCardMessage = validated.card_message ? sanitizeText(validated.card_message) : undefined;
+    const cookieStore = cookies();
+    const sessionId = user ? null : (cookieStore.get('session_id')?.value || uuidv4());
+    const persistedItems = JSON.stringify({
+      box_id: validated.box_id,
+      card_id: validated.card_id,
+      card_message: sanitizedCardMessage || null,
+      packaging_id: validated.packaging_id,
+      items: validated.items,
+      subtotal: validated.subtotal,
+      customization_fee: validated.customization_fee,
+      packaging_fee: validated.packaging_fee,
+    });
 
-    try {
+    if (!isSupabaseOffline()) {
       const supabase = createClient();
       const { data: customHamper, error } = await supabase
         .from('custom_hampers')
         .insert({
-          user_id: user?.id || null,
+          user_id: user && /^\d+$/.test(String(user.id)) ? Number(user.id) : null,
+          session_id: sessionId,
           name: sanitizedName,
-          box_id: validated.box_id,
-          card_id: validated.card_id,
-          card_message: sanitizedCardMessage,
-          packaging_id: validated.packaging_id,
-          items: validated.items,
-          subtotal: validated.subtotal,
-          customization_fee: validated.customization_fee,
-          packaging_fee: validated.packaging_fee,
+          items: persistedItems,
           total_price: validated.total_price,
-          status: 'completed',
         })
         .select()
         .single();
 
-      if (!error && customHamper) {
-        return NextResponse.json({
-          success: true,
-          message: 'Custom hamper created successfully!',
-          data: customHamper,
+      if (error) throw error;
+      if (!customHamper) throw new Error('Custom hamper insert returned no row');
+      const response = NextResponse.json({
+        success: true,
+        message: 'Custom hamper created successfully!',
+        data: customHamper,
+      });
+      if (sessionId && !cookieStore.get('session_id')?.value) {
+        response.cookies.set('session_id', sessionId, {
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production',
+          maxAge: 60 * 60 * 24 * 30,
+          path: '/',
         });
       }
-    } catch {
-      // Supabase unavailable, fallback to local object
+      return response;
     }
 
     // Local fallback hamper
     const localHamper = {
       id: `ch-${uuidv4().slice(0, 8)}`,
       user_id: user?.id || null,
+      session_id: sessionId,
       name: validated.name,
       box_id: validated.box_id,
       card_id: validated.card_id,
       card_message: validated.card_message,
       packaging_id: validated.packaging_id,
-      items: validated.items,
+      items: persistedItems,
       subtotal: validated.subtotal,
       customization_fee: validated.customization_fee,
       packaging_fee: validated.packaging_fee,
@@ -65,11 +81,21 @@ export async function POST(request: NextRequest) {
       created_at: new Date().toISOString(),
     };
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'Custom hamper created successfully!',
       data: localHamper,
     });
+    if (sessionId && !cookieStore.get('session_id')?.value) {
+      response.cookies.set('session_id', sessionId, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 60 * 60 * 24 * 30,
+        path: '/',
+      });
+    }
+    return response;
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json(
@@ -79,7 +105,7 @@ export async function POST(request: NextRequest) {
     }
     console.error('Custom hamper API error:', error);
     return NextResponse.json(
-      { success: false, error: 'An unexpected error occurred' },
+      { success: false, error: error instanceof Error ? error.message : 'An unexpected error occurred' },
       { status: 500 }
     );
   }

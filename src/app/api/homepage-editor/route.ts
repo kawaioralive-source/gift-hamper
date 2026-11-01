@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { DEFAULT_SITE_IMAGES, mergeSiteImagesConfig } from '@/types/site-images';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,6 +97,21 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Prepare payload
+    const storedSiteImages = currentConfig?.site_images_data
+      ? typeof currentConfig.site_images_data === 'string'
+        ? JSON.parse(currentConfig.site_images_data)
+        : currentConfig.site_images_data
+      : null;
+    const siteImages = mergeSiteImagesConfig(DEFAULT_SITE_IMAGES, storedSiteImages);
+    const promotionalBannerActive = body.promotional_banner_active !== undefined
+      ? Boolean(body.promotional_banner_active)
+      : currentConfig?.promotional_banner_active ?? siteImages.halloween_banner.active;
+    const promotionalBannerText = body.promotional_banner_text || currentConfig?.promotional_banner_text || siteImages.halloween_banner.banner_text;
+    if (body.promotional_banner_active !== undefined || body.promotional_banner_text !== undefined) {
+      siteImages.halloween_banner.active = promotionalBannerActive;
+      siteImages.halloween_banner.banner_text = promotionalBannerText;
+    }
+
     const updatePayload = {
       hero_headline: body.hero_headline || DEFAULT_HOMEPAGE_CONFIG.hero_headline,
       hero_subheadline: body.hero_subheadline || DEFAULT_HOMEPAGE_CONFIG.hero_subheadline,
@@ -105,8 +121,9 @@ export async function POST(request: NextRequest) {
       hero_secondary_button_text: body.hero_secondary_button_text || DEFAULT_HOMEPAGE_CONFIG.hero_secondary_button_text,
       hero_secondary_button_link: body.hero_secondary_button_link || DEFAULT_HOMEPAGE_CONFIG.hero_secondary_button_link,
       hero_image_url: body.hero_image_url || DEFAULT_HOMEPAGE_CONFIG.hero_image_url,
-      promotional_banner_active: body.promotional_banner_active !== undefined ? Boolean(body.promotional_banner_active) : true,
-      promotional_banner_text: body.promotional_banner_text || DEFAULT_HOMEPAGE_CONFIG.promotional_banner_text,
+      promotional_banner_active: promotionalBannerActive,
+      promotional_banner_text: promotionalBannerText,
+      site_images_data: siteImages,
       sections_order: body.sections_order || DEFAULT_HOMEPAGE_CONFIG.sections_order,
       sections_visibility: body.sections_visibility || DEFAULT_HOMEPAGE_CONFIG.sections_visibility,
       story_title: body.story_title || DEFAULT_HOMEPAGE_CONFIG.story_title,

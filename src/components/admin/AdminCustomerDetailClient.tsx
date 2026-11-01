@@ -448,7 +448,7 @@ export function AdminCustomerDetailClient({ customerId }: { customerId: string }
                   <div className="p-3 rounded-xl bg-slate-50/50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800">
                     <p className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5">
                       <Receipt className="w-4 h-4 text-emerald-500" />
-                      Razorpay Live Receipt
+                      Payment Receipt
                     </p>
                     {order.receipt ? (
                       <>

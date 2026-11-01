@@ -190,7 +190,7 @@ export function UserSettingsClient() {
             Authoritative Payment Notice
           </p>
           <p className="text-[11px] text-blue-800/90 dark:text-blue-300">
-            For maximum financial transparency and compliance with Indian banking standards, display prices are converted for browsing convenience. All payment gateway checkouts (via Razorpay Live UPI and Cards) are charged authoritatively in base INR (₹).
+            Display prices are converted for browsing convenience. The checkout shows the payment methods available for your order and charges in INR (₹).
           </p>
         </div>
 

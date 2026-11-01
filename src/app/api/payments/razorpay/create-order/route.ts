@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, isSupabaseOffline } from '@/lib/supabase/server';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
 import { cookies } from 'next/headers';
@@ -8,112 +8,82 @@ import Razorpay from 'razorpay';
 export const dynamic = 'force-dynamic';
 
 function getRazorpayInstance(): Razorpay {
-  const keyId = process.env.RAZORPAY_KEY_ID || 'rzp_live_TsBChUSrjRiKMr';
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || '2tiebHy4x6XDMTEaBIFqeXiM';
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  if (!keyId || !keySecret) throw new Error('Payment processing is not configured.');
+  return new Razorpay({ key_id: keyId, key_secret: keySecret });
+}
 
-  if (!keyId || !keySecret) {
-    throw new Error('Razorpay credentials not configured.');
+async function findOrder(orderId: string) {
+  if (isSupabaseOffline()) {
+    const rows = await querySqlite('SELECT * FROM orders WHERE id = ? OR order_number = ? LIMIT 1', [orderId, orderId]);
+    return rows[0] || null;
   }
+  const supabase = createClient();
+  let query = supabase.from('orders').select('*');
+  if (/^\d+$/.test(orderId)) query = query.eq('id', Number(orderId));
+  else query = query.eq('order_number', orderId);
+  const { data, error } = await query.maybeSingle();
+  if (error) throw error;
+  return data;
+}
 
-  return new Razorpay({
-    key_id: keyId,
-    key_secret: keySecret,
-  });
+function ownsOrder(order: any, user: any, sessionId?: string) {
+  return user
+    ? order.user_id != null && String(order.user_id) === String(user.id)
+    : Boolean(sessionId && order.session_id && String(order.session_id) === sessionId);
+}
+
+async function setPaymentOrderId(order: any, razorpayOrderId: string) {
+  if (isSupabaseOffline()) {
+    const result = await executeSqlite('UPDATE orders SET payment_id = ? WHERE id = ?', [razorpayOrderId, order.id]);
+    if (!result.success) throw new Error('Could not save the payment session to the order.');
+    return;
+  }
+  const supabase = createClient();
+  const { data, error } = await supabase.from('orders').update({ payment_id: razorpayOrderId }).eq('id', order.id).select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Could not save the payment session to the order.');
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const cookieStore = cookies();
     const user = await getSessionUser();
+    const sessionId = cookies().get('session_id')?.value;
     const body = await request.json();
+    const orderId = String(body.orderId || '').trim();
+    const requestedAmount = Number(body.amount);
+    const currency = String(body.currency || 'INR').toUpperCase();
 
-    const { orderId, amount, currency = 'INR', receipt, notes } = body;
-
-    if (!orderId) {
-      return NextResponse.json(
-        { success: false, error: 'Order ID is required' },
-        { status: 400 }
-      );
+    if (!orderId) return NextResponse.json({ success: false, error: 'Order ID is required.' }, { status: 400 });
+    if (!Number.isSafeInteger(requestedAmount) || requestedAmount < 100 || currency !== 'INR') {
+      return NextResponse.json({ success: false, error: 'Enter a valid payment amount.' }, { status: 400 });
     }
 
-    if (!amount || amount < 100) {
-      return NextResponse.json(
-        { success: false, error: 'Amount must be at least 100 paise (₹1)' },
-        { status: 400 }
-      );
+    const order = await findOrder(orderId);
+    if (!order) return NextResponse.json({ success: false, error: 'Order not found.' }, { status: 404 });
+    if (!ownsOrder(order, user, sessionId)) return NextResponse.json({ success: false, error: 'You cannot pay for this order.' }, { status: 403 });
+    if (String(order.payment_method || '').toLowerCase().includes('cash on delivery')) {
+      return NextResponse.json({ success: false, error: 'This order is set for cash on delivery.' }, { status: 400 });
+    }
+    if (String(order.payment_status || '').toLowerCase() === 'paid') {
+      return NextResponse.json({ success: false, error: 'This order has already been paid.' }, { status: 409 });
     }
 
-    let order: any = null;
-
-    // 1. Try Supabase
-    try {
-      const supabase = createClient();
-      const numId = Number(orderId);
-      let query = supabase.from('orders').select('*');
-      if (!isNaN(numId)) {
-        query = query.or(`id.eq.${numId},order_number.eq.${orderId}`);
-      } else {
-        query = query.eq('order_number', orderId);
-      }
-      const { data, error } = await query.limit(1);
-      if (!error && data && data.length > 0) {
-        order = data[0];
-      }
-    } catch {}
-
-    // 2. Fall back to SQLite
-    if (!order) {
-      try {
-        const rows = await querySqlite(
-          `SELECT * FROM orders WHERE id = ? OR order_number = ?`,
-          [orderId, orderId]
-        );
-        if (rows && rows.length > 0) {
-          order = rows[0];
-        }
-      } catch {}
+    const expectedAmount = Math.round(Number(order.total_amount) * 100);
+    if (!Number.isSafeInteger(expectedAmount) || requestedAmount !== expectedAmount) {
+      return NextResponse.json({ success: false, error: 'The payment amount does not match the saved order.' }, { status: 409 });
     }
-
-    if (!order) {
-      return NextResponse.json(
-        { success: false, error: 'Order not found' },
-        { status: 404 }
-      );
-    }
-
-    const orderNumberStr = String(order.order_number || order.id || orderId);
-    const amountInPaise = Math.round(Number(amount));
 
     const razorpay = getRazorpayInstance();
-
+    const orderNumber = String(order.order_number || order.id);
     const razorpayOrder = await razorpay.orders.create({
-      amount: amountInPaise,
+      amount: expectedAmount,
       currency,
-      receipt: receipt || `rec_${orderNumberStr.slice(-20)}`,
-      notes: {
-        order_id: String(order.id),
-        order_number: orderNumberStr,
-        customer_name: order.customer_name || 'Valued Customer',
-        customer_email: order.customer_email || 'customer@kawaiora.com',
-        ...notes,
-      },
+      receipt: `rec_${orderNumber.slice(-20)}`,
+      notes: { order_id: String(order.id), order_number: orderNumber },
     });
-
-    // Update the order with Razorpay order ID in Supabase and SQLite
-    try {
-      const supabase = createClient();
-      await supabase
-        .from('orders')
-        .update({ payment_id: razorpayOrder.id })
-        .eq('id', order.id);
-    } catch {}
-
-    try {
-      await executeSqlite(
-        `UPDATE orders SET payment_id = ? WHERE id = ? OR order_number = ?`,
-        [razorpayOrder.id, order.id, order.order_number]
-      );
-    } catch {}
+    await setPaymentOrderId(order, razorpayOrder.id);
 
     return NextResponse.json({
       success: true,
@@ -121,16 +91,14 @@ export async function POST(request: NextRequest) {
         order_id: razorpayOrder.id,
         amount: razorpayOrder.amount,
         currency: razorpayOrder.currency,
-        key_id: process.env.RAZORPAY_KEY_ID || 'rzp_live_TsBChUSrjRiKMr',
-        order_number: orderNumberStr,
+        key_id: process.env.RAZORPAY_KEY_ID,
+        order_number: orderNumber,
       },
     });
   } catch (error) {
     console.error('Razorpay create order error:', error);
-
-    const errorMessage = error instanceof Error ? error.message : 'Failed to create payment order';
     return NextResponse.json(
-      { success: false, error: errorMessage },
+      { success: false, error: error instanceof Error ? error.message : 'Failed to create payment order.' },
       { status: 500 }
     );
   }

@@ -615,7 +615,7 @@ export function AdminCustomersClient() {
                       <div className="p-2.5 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800">
                         <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 mb-1">
                           <Receipt className="w-3.5 h-3.5 text-emerald-500" />
-                          Razorpay Live Receipt:
+                          Payment Receipt:
                         </p>
                         {order.receipt ? (
                           <>

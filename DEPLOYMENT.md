@@ -8,20 +8,20 @@ This document provides complete instructions for deploying **KawaiOra Artisan Ha
 
 ```env
 SUPABASE_URL=https://qeptxbbzsnzwgulxigle.supabase.co
-SUPABASE_PUBLISHABLE_KEY=sb_publishable_UvAnIPMAC2g7ayTrg0duUw_ekACengE
+SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
 SUPABASE_SECRET_KEY=your_supabase_secret_key_here
 SUPABASE_JWKS_URL=https://qeptxbbzsnzwgulxigle.supabase.co/auth/v1/.well-known/jwks.json
 
-JWT_SECRET=kawaiora_botanical_secret_key_2026_secure
+JWT_SECRET=generate_a_unique_secret_for_this_deployment
 STRIPE_SECRET_KEY=sk_live_your_actual_stripe_secret_key
 PORT=5000
 PROJECT_URL=https://kawaiora.com
 
 # PostgreSQL Connection Pooler (IPv4 Compatible for Prisma / Drizzle / Python pg8000)
-DATABASE_URL="postgresql://postgres.mitqeainyathndvbzsrr:ItShouldBeADifficultPassword@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true"
+DATABASE_URL="postgresql://postgres:[password]@[project-pooler-host]:6543/postgres?pgbouncer=true"
 
 # PostgreSQL Direct Connection (Session Mode for Migrations)
-DIRECT_URL="postgresql://postgres.mitqeainyathndvbzsrr:ItShouldBeADifficultPassword@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+DIRECT_URL="postgresql://postgres:[password]@[project-database-host]:5432/postgres"
 ```
 
 ### Prisma / Drizzle ORM Configuration (`prisma/schema.prisma` or `.env.local`)

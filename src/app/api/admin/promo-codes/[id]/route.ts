@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
+import { isSupabaseOffline } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -199,21 +200,24 @@ export async function DELETE(
       );
     }
 
-    try {
+    const numericId = /^\d+$/.test(id) ? Number(id) : null;
+    if (isSupabaseOffline()) {
+      const rows = numericId === null
+        ? await querySqlite(`SELECT id FROM discounts WHERE code = ? LIMIT 1`, [id])
+        : await querySqlite(`SELECT id FROM discounts WHERE id = ? LIMIT 1`, [numericId]);
+      if (!rows.length) return NextResponse.json({ success: false, error: 'Promo code not found' }, { status: 404 });
+      const result = numericId === null
+        ? await executeSqlite(`DELETE FROM discounts WHERE code = ?`, [id])
+        : await executeSqlite(`DELETE FROM discounts WHERE id = ?`, [numericId]);
+      if (!result.success) throw new Error('SQLite promo code deletion failed');
+    } else {
       const supabase = createClient();
-      const numId = Number(id);
       let query = supabase.from('coupons').delete();
-      if (!isNaN(numId)) {
-        query = query.eq('id', numId);
-      } else {
-        query = query.eq('code', id);
-      }
-      await query;
-    } catch {}
-
-    try {
-      await executeSqlite(`DELETE FROM discounts WHERE id = ? OR code = ?`, [id, id]);
-    } catch {}
+      query = numericId === null ? query.eq('code', id) : query.eq('id', numericId);
+      const { data, error } = await query.select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ success: false, error: 'Promo code not found' }, { status: 404 });
+    }
 
     return NextResponse.json({ success: true, message: 'Promo code deleted successfully' });
   } catch (error) {

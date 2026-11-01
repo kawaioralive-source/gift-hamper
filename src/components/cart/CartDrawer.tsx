@@ -1,16 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, Sparkles, Truck, Check, Gift, ShieldCheck } from 'lucide-react';
+import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight, Sparkles, Truck, Check, Gift } from 'lucide-react';
 import { useCart } from '@/hooks/useCart';
 import { formatCurrency, cn } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 import { useSiteImages } from '@/context/SiteImagesContext';
 
-const FREE_GIFT_THRESHOLD = 3999;
+const SHIPPING_FEE = 99;
 
 export function CartDrawer() {
   const { cart, isCartDrawerOpen, closeCartDrawer, updateQuantity, removeFromCart } = useCart();
@@ -21,6 +21,18 @@ export function CartDrawer() {
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountPct: number } | null>(null);
   const [promoError, setPromoError] = useState('');
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('kawaiora_discount');
+      if (saved) {
+        const discount = JSON.parse(saved);
+        if (discount?.code && Number(discount.percent) > 0) {
+          setAppliedPromo({ code: discount.code, discountPct: Number(discount.percent) });
+        }
+      }
+    } catch {}
+  }, []);
+
   if (!isCartDrawerOpen) return null;
 
   const currentTotal = cart.total;
@@ -28,23 +40,29 @@ export function CartDrawer() {
   const shippingProgress = Math.min(100, Math.round((currentTotal / freeShippingThreshold) * 100));
   const amountToFreeShipping = Math.max(0, freeShippingThreshold - currentTotal);
 
-  const handleApplyPromo = (e: React.FormEvent) => {
+  const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
     setPromoError('');
     const clean = promoCode.trim().toUpperCase();
     if (!clean) return;
 
-    if (clean === 'SPOOKY20') {
-      setAppliedPromo({ code: clean, discountPct: 20 });
-      toast.success('🎃 Spooky Halloween Code SPOOKY20 applied! 20% off');
-    } else if (clean === 'WELCOME10') {
-      setAppliedPromo({ code: clean, discountPct: 10 });
-      toast.success('Promo code WELCOME10 applied! 10% off');
-    } else if (clean === 'KAWAIORA15') {
-      setAppliedPromo({ code: clean, discountPct: 15 });
-      toast.success('Promo code KAWAIORA15 applied! 15% off');
-    } else {
-      setPromoError('Invalid coupon code. Try SPOOKY20 or WELCOME10');
+    try {
+      const response = await fetch(`/api/discounts?code=${encodeURIComponent(clean)}`);
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.valid) throw new Error(result.error || 'This promo code is invalid or inactive.');
+      if (result.data.discount_type !== 'percentage') {
+        throw new Error('This offer can be applied from the cart page at checkout.');
+      }
+      const discountPct = Number(result.data.percentage ?? result.data.discount_value);
+      if (!Number.isFinite(discountPct) || discountPct <= 0 || (result.data.min_spend && currentTotal < Number(result.data.min_spend))) {
+        throw new Error('Your order does not meet this promo code’s minimum spend.');
+      }
+      const validPromo = { code: result.data.code, discountPct };
+      setAppliedPromo(validPromo);
+      localStorage.setItem('kawaiora_discount', JSON.stringify({ code: validPromo.code, percent: validPromo.discountPct }));
+      toast.success(`Promo code ${validPromo.code} applied (${discountPct}% off).`);
+    } catch (error) {
+      setPromoError(error instanceof Error ? error.message : 'Could not validate this promo code.');
     }
   };
 
@@ -64,11 +82,11 @@ export function CartDrawer() {
         onClick={closeCartDrawer}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white dark:bg-slate-950 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right duration-300">
+      <div className="fixed inset-y-0 right-0 z-50 w-full sm:max-w-md">
+        <div className="flex h-[100dvh] w-full flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-300 dark:bg-slate-950">
           
           {/* Drawer Header */}
-          <div className="p-4 sm:p-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+          <div className="shrink-0 p-4 sm:p-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-2">
               <ShoppingBag className="w-5 h-5 text-amber-500" />
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white font-serif">
@@ -85,7 +103,7 @@ export function CartDrawer() {
           </div>
 
           {/* Salty-Style Free Shipping & Gift Progress Bar */}
-          <div className="p-4 bg-amber-50/70 dark:bg-amber-950/20 border-b border-amber-200/50 dark:border-amber-900/30">
+          <div className="shrink-0 p-4 bg-emerald-50 dark:bg-emerald-950/30 border-b border-emerald-200 dark:border-emerald-900/50">
             <div className="flex items-center justify-between text-xs mb-1.5 font-semibold text-slate-800 dark:text-slate-200">
               <span className="flex items-center gap-1.5">
                 <Truck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -110,7 +128,7 @@ export function CartDrawer() {
           </div>
 
           {/* Cart Items List */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 divide-y divide-slate-100 dark:divide-slate-800/80">
             {cart.items.length === 0 ? (
               <div className="py-16 text-center space-y-4">
                 <div className="w-16 h-16 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 mx-auto flex items-center justify-center">
@@ -137,8 +155,8 @@ export function CartDrawer() {
             ) : (
               cart.items.map((item) => {
                 const isCustom = Boolean(item.custom_hamper_id);
-                const title = item.product?.name || item.custom_hamper?.name || 'Artisan Hamper';
-                const image = item.product?.images?.[0] || 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=150&q=80';
+                const title = item.product?.name || item.custom_hamper?.name || 'Gift item';
+                const image = item.product?.images?.[0] || '';
                 const itemPrice = item.product?.price ?? item.custom_hamper?.total_price ?? item.price_at_add ?? 0;
                 const slug = item.product?.slug;
 
@@ -146,11 +164,7 @@ export function CartDrawer() {
                   <div key={item.id} className="pt-4 first:pt-0 flex gap-3.5 group">
                     {/* Thumbnail */}
                     <div className="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shrink-0 relative">
-                      <img
-                        src={image}
-                        alt={title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                      />
+                      {image ? <img src={image} alt={title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" /> : <Gift className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />}
                       {isCustom && (
                         <span className="absolute bottom-1 left-1 bg-black/80 text-[9px] text-amber-300 font-bold px-1 rounded">
                           Custom
@@ -232,13 +246,13 @@ export function CartDrawer() {
 
           {/* Drawer Footer: Coupon Code + Totals + Checkout */}
           {cart.items.length > 0 && (
-            <div className="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-3.5">
+            <div className="max-h-[52dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-slate-200 bg-slate-50/50 p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] space-y-3.5 dark:border-slate-800 dark:bg-slate-900/50 sm:max-h-none sm:overflow-visible sm:p-5">
               
               {/* Promo code input */}
               <form onSubmit={handleApplyPromo} className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Enter discount coupon (e.g. WELCOME10)"
+                  placeholder="Enter promo code"
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value)}
                   className="flex-1 px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl focus:outline-none focus:ring-1 focus:ring-amber-500 uppercase font-mono"
@@ -275,13 +289,13 @@ export function CartDrawer() {
                 <div className="flex justify-between">
                   <span>Pan-India Delivery</span>
                   <span className="font-semibold text-slate-900 dark:text-white">
-                    {freeShippingUnlocked ? 'FREE' : formatCurrency(149)}
+                    {freeShippingUnlocked ? 'FREE' : formatCurrency(SHIPPING_FEE)}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm font-black text-slate-900 dark:text-white pt-2 border-t border-slate-200 dark:border-slate-800">
                   <span>Estimated Total</span>
                   <span className="text-base text-amber-600 dark:text-amber-400">
-                    {formatCurrency(finalSubtotal + (freeShippingUnlocked ? 0 : 149))}
+                    {formatCurrency(finalSubtotal + (freeShippingUnlocked ? 0 : SHIPPING_FEE))}
                   </span>
                 </div>
               </div>
@@ -308,11 +322,7 @@ export function CartDrawer() {
               </div>
 
               {/* Trust Badges */}
-              <div className="flex items-center justify-center gap-4 pt-1 text-[10px] text-slate-400">
-                <span className="flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-500" /> Secure Checkout
-                </span>
-                <span>•</span>
+              <div className="flex items-center justify-center gap-2 pt-1 text-[10px] text-slate-600 dark:text-slate-300">
                 <span className="flex items-center gap-1">
                   <Gift className="w-3 h-3 text-amber-500" /> Free Greeting Card
                 </span>

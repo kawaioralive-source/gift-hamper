@@ -67,9 +67,9 @@ interface Totals {
 const STEPS = [
   { number: 1, title: 'Choose Box', icon: Box, description: 'Select your gift box or basket' },
   { number: 2, title: 'Add Items', icon: Gift, description: 'Pick treats, drinks & keepsakes' },
-  { 3: 'Choose Card', icon: PenTool, description: 'Pick a card & write your message' },
-  { 4: 'Packaging', icon: Package, description: 'Ribbon, wrap & finishing touches' },
-  { 5: 'Review', icon: SparklesIcon, description: 'Review & add to cart' },
+  { number: 3, title: 'Choose Card', icon: PenTool, description: 'Pick a card & write your message' },
+  { number: 4, title: 'Packaging', icon: Package, description: 'Ribbon, wrap & finishing touches' },
+  { number: 5, title: 'Review', icon: SparklesIcon, description: 'Review & add to cart' },
 ];
 
 const OCCASIONS = [
@@ -351,7 +351,7 @@ const calculateTotalsLocal = () => {
                         ? 'bg-emerald-500 text-white'
                         : isActive
                         ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/30'
-                        : 'bg-slate-200 dark:bg-slate-700 text-slate-400 dark:text-slate-500'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white'
                     )}>
                       {isCompleted ? <Check className="w-4 h-4 sm:w-5 sm:h-5" /> : stepInfo.number}
                     </div>
@@ -992,7 +992,7 @@ function BuilderPreview({ items, state, totals, onAddToCart }: { items: BuilderI
           {/* Trust Badges */}
           <div className="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
             <TrustBadge icon={Truck} text="Express Delivery" desc="Nationwide shipping" />
-            <TrustBadge icon={Shield} text="Secure Checkout" desc="SSL encrypted payments" />
+            <TrustBadge icon={Shield} text="Payment options" desc="Choose at checkout" />
             <TrustBadge icon={Ribbon} text="Premium Wrapping" desc="Satin ribbon included" />
             <TrustBadge icon={Truck} text="Easy Returns" desc="7-day return policy" />
           </div>

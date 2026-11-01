@@ -23,12 +23,12 @@ const FEATURES = [
   {
     icon: Truck,
     title: 'Reliable Delivery',
-    description: 'Nationwide express delivery with real-time tracking, scheduled dates, and same-day options in major cities.',
+    description: 'Check delivery availability by PIN code and choose from the dates offered at checkout.',
   },
   {
     icon: Shield,
     title: 'Secure Payments',
-    description: '256-bit SSL encryption with multiple payment options including UPI, cards, net banking, and COD.',
+    description: 'Choose from the payment methods available at checkout.',
   },
   {
     icon: Sparkles,
@@ -42,16 +42,9 @@ const FEATURES = [
   },
   {
     icon: Star,
-    title: '5-Star Customer Service',
-    description: 'Dedicated support team available via chat, email, and phone to ensure your gifting experience is perfect.',
+    title: 'Gifting Support',
+    description: 'Contact our team for help choosing a hamper or planning a corporate gift.',
   },
-];
-
-const STATS = [
-  { value: '50,000+', label: 'Happy Customers' },
-  { value: '100+', label: 'Unique Hampers' },
-  { value: '98%', label: 'On-Time Delivery' },
-  { value: '4.9/5', label: 'Average Rating' },
 ];
 
 export function WhyChooseUs() {
@@ -60,23 +53,7 @@ export function WhyChooseUs() {
   return (
     <section className="py-16 lg:py-24 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-900">
       <div className="container-custom">
-        {/* Stats Bar */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-16">
-          {STATS.map((stat, index) => (
-            <div
-              key={stat.label}
-              className={cn(
-                'glass-card p-6 rounded-2xl border border-slate-200 dark:border-slate-800 text-center relative',
-                index < 3 && 'lg:after:content-[""] lg:after:absolute lg:after:right-0 lg:after:top-1/2 lg:after:-translate-y-1/2 lg:after:w-[1px] lg:after:h-1/2 lg:after:bg-slate-200 dark:lg:after:bg-slate-800'
-              )}
-            >
-              <div className="text-3xl sm:text-4xl font-extrabold gold-gradient-text">{stat.value}</div>
-              <div className="text-sm text-slate-600 dark:text-slate-400 mt-1">{stat.label}</div>
-            </div>
-          ))}
-        </div>
-
-        <div className="text-center max-w-2xl mx-auto mb-16">
+        <div className="text-center max-w-2xl mx-auto mb-10">
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white font-serif">
             Why Choose {brand.brand_short_name || 'KawaiOra'}?
           </h2>

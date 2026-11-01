@@ -160,6 +160,7 @@ export function CartClient() {
                 isInWishlist={isInWishlist}
               />
               <CartPromoCode
+                subtotal={subtotal}
                 discount={discount}
                 onApplyDiscount={handleApplyDiscount}
               />
@@ -269,12 +270,10 @@ function CartItemCard({
   const product = item.product;
   const customHamper = item.custom_hamper;
 
-  const title = isCustom ? customHamper?.name || 'Custom Hamper' : product?.name || 'Artisan Gift Hamper';
+  const title = isCustom ? customHamper?.name || 'Custom Hamper' : product?.name || 'Gift item';
   const price = isCustom ? (customHamper?.total_price ?? item.price_at_add ?? 0) : (product?.price ?? item.price_at_add ?? 0);
   const compareAtPrice = product?.compare_at_price;
-  const image = isCustom
-    ? 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=300'
-    : product?.images?.[0] || 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=300';
+  const image = isCustom ? '' : product?.images?.[0] || '';
   const itemTotal = price * item.quantity;
   const stock = product?.stock || 25;
   const inWishlist = product ? isInWishlist(product.id) : false;
@@ -283,7 +282,7 @@ function CartItemCard({
     <Card variant="glass" padding="md" className="transition-all hover:border-slate-300 dark:hover:border-slate-700">
       <div className="flex gap-4 sm:gap-6">
         <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 flex-shrink-0">
-          <img src={image} alt={title} className="w-full h-full object-cover" />
+          {image ? <img src={image} alt={title} className="w-full h-full object-cover" /> : <Gift className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />}
           {isCustom && (
             <Badge variant="amber" className="absolute top-1 left-1 text-[10px] px-1.5 py-0.5">
               Custom
@@ -397,9 +396,11 @@ function QuantitySelector({ value, onChange, max = 99 }: { value: number; onChan
 }
 
 function CartPromoCode({
+  subtotal,
   discount,
   onApplyDiscount,
 }: {
+  subtotal: number;
   discount: { code: string; percent: number } | null;
   onApplyDiscount: (disc: { code: string; percent: number } | null) => void;
 }) {
@@ -418,7 +419,19 @@ function CartPromoCode({
       const response = await fetch(`/api/discounts?code=${encodeURIComponent(code.trim())}`);
       const data = await response.json();
       if (response.ok && data.success && data.valid) {
-        const percent = data.data.percentage || data.data.discount_value || 10;
+        if (data.data.discount_type !== 'percentage') {
+          setError('This offer cannot be applied to this cart.');
+          return;
+        }
+        if (Number(data.data.min_spend || 0) > subtotal) {
+          setError(`Add ${formatCurrency(Number(data.data.min_spend) - subtotal)} to use this code.`);
+          return;
+        }
+        const percent = Number(data.data.percentage ?? data.data.discount_value);
+        if (!Number.isFinite(percent) || percent <= 0) {
+          setError('This promo code has an invalid discount.');
+          return;
+        }
         onApplyDiscount({ code: data.data.code, percent });
         toast.success(`Promo code ${data.data.code} applied (${percent}% off)!`);
         setCode('');
@@ -545,7 +558,7 @@ function CartSummary({
         <div className="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
             <Shield className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-            <span>100% Secure SSL encrypted payment</span>
+            <span>Payment options are shown at checkout</span>
           </div>
         </div>
       </Card>
@@ -559,15 +572,15 @@ function CartTrustBadges() {
       <div className="space-y-3 text-xs text-slate-600 dark:text-slate-400">
         <div className="flex items-center gap-2">
           <Truck className="w-4 h-4 text-amber-500 flex-shrink-0" />
-          <span>Express nationwide delivery with real-time tracking</span>
+          <span>Check delivery availability by PIN code at checkout</span>
         </div>
         <div className="flex items-center gap-2">
           <Gift className="w-4 h-4 text-amber-500 flex-shrink-0" />
-          <span>Signature satin ribbon and gold foil greeting card</span>
+          <span>Add a personal message during checkout</span>
         </div>
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amber-500 flex-shrink-0" />
-          <span>Handcrafted gourmet items sealed for maximum freshness</span>
+          <span>Review available gift packaging before placing your order</span>
         </div>
       </div>
     </Card>

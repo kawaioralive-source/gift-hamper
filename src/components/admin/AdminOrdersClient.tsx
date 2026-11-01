@@ -92,7 +92,7 @@ const SORT_OPTIONS = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
-  pending_payment: 'amber',
+  pending_payment: 'emerald',
   paid: 'emerald',
   confirmed: 'blue',
   preparing: 'blue',
@@ -101,17 +101,17 @@ const STATUS_COLORS: Record<string, string> = {
   out_for_delivery: 'orange',
   delivered: 'emerald',
   cancelled: 'rose',
-  return_requested: 'amber',
-  refund_processing: 'amber',
+  return_requested: 'emerald',
+  refund_processing: 'emerald',
   refunded: 'slate',
 };
 
 const PAYMENT_STATUS_COLORS: Record<string, string> = {
-  pending: 'amber',
+  pending: 'emerald',
   paid: 'emerald',
   failed: 'rose',
   refunded: 'slate',
-  partially_refunded: 'amber',
+  partially_refunded: 'emerald',
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -323,7 +323,7 @@ export function AdminOrdersClient() {
                       </td>
                       <td className="py-4 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-amber-500/10 text-amber-600 font-bold flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-600 font-bold flex items-center justify-center shrink-0">
                             {order.customer_name?.charAt(0) || 'C'}
                           </div>
                           <div>
@@ -341,7 +341,7 @@ export function AdminOrdersClient() {
                           <select
                             value={order.order_status}
                             onChange={(e) => handleQuickStatusUpdate(order, e.target.value)}
-                            className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer shadow-sm"
+                            className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer shadow-sm"
                           >
                             {DELIVERY_UPDATE_OPTIONS.map(opt => (
                               <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -366,7 +366,7 @@ export function AdminOrdersClient() {
                             variant="primary"
                             size="sm"
                             onClick={() => handleViewOrder(order)}
-                            className="bg-amber-500 hover:bg-amber-600 text-white font-medium text-xs flex items-center gap-1"
+                            className="bg-emerald-500 hover:bg-emerald-600 text-white font-medium text-xs flex items-center gap-1"
                           >
                             <Truck className="w-3.5 h-3.5" />
                             Manage Delivery
@@ -484,9 +484,9 @@ function OrderDetailContent({
   return (
     <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-1">
       {/* Prominent Delivery Status Update Form */}
-      <form onSubmit={handleSaveDeliveryUpdate} className="p-5 rounded-2xl bg-amber-50/60 dark:bg-slate-800/80 border border-amber-200 dark:border-amber-900/50 space-y-4 shadow-sm">
+      <form onSubmit={handleSaveDeliveryUpdate} className="p-5 rounded-2xl bg-emerald-50/60 dark:bg-slate-800/80 border border-emerald-200 dark:border-emerald-900/50 space-y-4 shadow-sm">
         <div className="flex items-center gap-2">
-          <Truck className="w-5 h-5 text-amber-600" />
+          <Truck className="w-5 h-5 text-emerald-600" />
           <h3 className="text-base font-bold text-slate-900 dark:text-white">
             Update Delivery Status & Tracking
           </h3>
@@ -500,7 +500,7 @@ function OrderDetailContent({
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              className="w-full text-sm font-semibold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500"
+              className="w-full text-sm font-semibold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
             >
               {DELIVERY_UPDATE_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -515,7 +515,7 @@ function OrderDetailContent({
             <select
               value={paymentStatus}
               onChange={(e) => setPaymentStatus(e.target.value)}
-              className="w-full text-sm font-semibold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500"
+              className="w-full text-sm font-semibold px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
             >
               <option value="paid">Paid (Captured)</option>
               <option value="pending">Pending Payment</option>
@@ -532,7 +532,7 @@ function OrderDetailContent({
               value={trackingNumber}
               onChange={(e) => setTrackingNumber(e.target.value)}
               placeholder="e.g. TRK-KAW26102403"
-              className="w-full text-sm font-mono px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500"
+              className="w-full text-sm font-mono px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
             />
           </div>
         </div>
@@ -541,7 +541,7 @@ function OrderDetailContent({
           <Button
             type="submit"
             disabled={saving}
-            className="bg-amber-500 hover:bg-amber-600 text-white font-semibold shadow-md"
+            className="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold shadow-md"
             leftIcon={saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           >
             {saving ? 'Updating Delivery Status...' : 'Save Delivery Status'}
@@ -560,7 +560,7 @@ function OrderDetailContent({
             {PAYMENT_STATUS_LABELS[order.payment_status] || order.payment_status}
           </Badge>
         </div>
-        <span className="text-sm font-extrabold text-amber-600 dark:text-amber-400">
+        <span className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
           Total: {formatCurrency(order.total_amount)}
         </span>
       </div>
@@ -574,7 +574,7 @@ function OrderDetailContent({
           icon="📦"
         />
         <TimelineItem
-          label="Payment Verified (Razorpay Live)"
+          label="Payment Status"
           time={order.confirmed_at}
           completed={!!order.confirmed_at || order.payment_status === 'paid'}
           icon="💳"
@@ -610,7 +610,7 @@ function OrderDetailContent({
           label="Live Tracking"
           value={
             order.tracking_number ? (
-              <span className="font-mono text-amber-600 font-bold">{order.tracking_number}</span>
+              <span className="font-mono text-emerald-600 font-bold">{order.tracking_number}</span>
             ) : (
               'Not assigned yet'
             )

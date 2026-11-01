@@ -1,7 +1,10 @@
 const { Client } = require('pg');
 const bcrypt = require('bcryptjs');
 
-const connectionString = 'postgresql://postgres:daxmu8-sajgih-seThok@db.qeptxbbzsnzwgulxigle.supabase.co:5432/postgres';
+const connectionString = process.env.DATABASE_URL || process.env.DIRECT_URL;
+if (!connectionString) {
+  throw new Error('Set DATABASE_URL or DIRECT_URL before running this migration.');
+}
 
 async function migrate() {
   const client = new Client({

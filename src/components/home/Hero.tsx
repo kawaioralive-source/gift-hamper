@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { cn, formatCurrency } from '@/lib/utils';
 import { useCart } from '@/hooks/useCart';
+import { useSiteImages } from '@/context/SiteImagesContext';
 import toast from 'react-hot-toast';
 
 interface HeroSlide {
@@ -78,6 +79,7 @@ export function Hero() {
   const [slides, setSlides] = useState(DEFAULT_HALLOWEEN_SLIDES);
   const [currentSlide, setCurrentSlide] = useState(0);
   const { addToCart } = useCart();
+  const { config: siteImages, loading: siteImagesLoading } = useSiteImages();
   const [heroConfig, setHeroConfig] = useState({
     headline: '🎃 Hauntingly Exquisite\nArtisan Hampers',
     subheadline: 'Bewitch your loved ones, colleagues, and soulmates with limited-edition Belgian chocolates, pumpkin spice luxuries, and enchanted handmade keepsakes delivered across India.',
@@ -89,21 +91,17 @@ export function Hero() {
   });
 
   useEffect(() => {
+    if (siteImagesLoading) return;
+
     async function loadConfig() {
       try {
-        const [homeRes, imagesRes, productsRes] = await Promise.all([
+        const [homeRes, productsRes] = await Promise.all([
           fetch('/api/homepage-editor'),
-          fetch('/api/admin/site-images'),
           fetch('/api/products?limit=50'),
         ]);
 
-        let halloweenThemeActive = true;
-        let savedHeroSlides: any[] = [];
-        if (imagesRes.ok) {
-          const imgJson = await imagesRes.json();
-          halloweenThemeActive = imgJson.data?.halloween_banner?.active === true;
-          if (imgJson.success && Array.isArray(imgJson.data?.hero_slides)) savedHeroSlides = imgJson.data.hero_slides;
-        }
+        const halloweenThemeActive = siteImages.halloween_banner.active;
+        const savedHeroSlides = siteImages.hero_slides;
 
         if (productsRes.ok) {
           const productsJson = await productsRes.json();
@@ -163,7 +161,7 @@ export function Hero() {
       } catch {}
     }
     loadConfig();
-  }, []);
+  }, [siteImagesLoading, siteImages.halloween_banner.active, siteImages.hero_slides]);
 
   const active = slides[currentSlide] || DEFAULT_HALLOWEEN_SLIDES[0];
 

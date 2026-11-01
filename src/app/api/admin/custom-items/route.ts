@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createAdminClient, isSupabaseAdminOffline } from '@/lib/supabase/admin';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
 
@@ -29,31 +29,19 @@ export async function GET(request: NextRequest) {
     const category = searchParams.get('category');
     const search = searchParams.get('search');
 
-    // 1. Try Supabase
-    try {
+    if (!isSupabaseAdminOffline()) {
       const supabase = createAdminClient();
       let query = supabase.from('custom_items').select('*').order('id', { ascending: true });
-      if (category && category !== 'all') {
-        query = query.eq('category', category);
-      }
-      if (search) {
-        query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
-      }
+      if (category && category !== 'all') query = query.eq('category', category);
+      if (search) query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
       const { data, error } = await query;
-      if (!error && Array.isArray(data)) {
-        const res = NextResponse.json({
-          success: true,
-          data: data.map(formatCustomItem),
-          total: data.length,
-        });
-        res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-        return res;
-      }
-    } catch (e) {
-      console.warn('Supabase custom_items fetch warning:', e);
+      if (error) throw error;
+      const rows = data || [];
+      const res = NextResponse.json({ success: true, data: rows.map(formatCustomItem), total: rows.length });
+      res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      return res;
     }
 
-    // 2. SQLite fallback
     let sql = 'SELECT * FROM custom_items WHERE 1=1';
     const params: any[] = [];
     if (category && category !== 'all') {
@@ -67,11 +55,7 @@ export async function GET(request: NextRequest) {
     sql += ' ORDER BY id ASC';
 
     const sqliteRows = await querySqlite(sql, params);
-    const res = NextResponse.json({
-      success: true,
-      data: sqliteRows.map(formatCustomItem),
-      total: sqliteRows.length,
-    });
+    const res = NextResponse.json({ success: true, data: sqliteRows.map(formatCustomItem), total: sqliteRows.length });
     res.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     return res;
   } catch (error) {
@@ -98,71 +82,34 @@ export async function POST(request: NextRequest) {
     const imgUrl = image || 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=400&q=80';
     const desc = description || '';
 
-    let createdItem = null;
+    let createdItem: ReturnType<typeof formatCustomItem> | null;
 
-    // 1. Supabase insert
-    try {
+    if (!isSupabaseAdminOffline()) {
       const supabase = createAdminClient();
       const { data, error } = await supabase
         .from('custom_items')
-        .insert([{
-          name,
-          category,
-          price: numPrice,
-          image: imgUrl,
-          description: desc,
-        }])
+        .insert([{ name, category, price: numPrice, image: imgUrl, description: desc }])
         .select()
         .single();
-
-      if (!error && data) {
-        createdItem = formatCustomItem(data);
-      }
-    } catch (e) {
-      console.warn('Supabase insert custom_items notice:', e);
-    }
-
-    // 2. Direct PG insert if available
-    try {
-      const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:daxmu8-sajgih-seThok@db.qeptxbbzsnzwgulxigle.supabase.co:5432/postgres';
-      if (!createdItem && dbUrl) {
-        const { Client } = await import('pg');
-        const pgClient = new Client({
-          connectionString: dbUrl,
-          ssl: { rejectUnauthorized: false },
-        });
-        await pgClient.connect();
-        const res = await pgClient.query(
-          'INSERT INTO custom_items (name, category, price, image, description) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-          [name, category, numPrice, imgUrl, desc]
-        );
-        await pgClient.end();
-        if (res.rows && res.rows[0]) {
-          createdItem = formatCustomItem(res.rows[0]);
-        }
-      }
-    } catch (e) {
-      console.warn('Direct PG insert error:', e);
-    }
-
-    // 3. SQLite insert
-    try {
+      if (error) throw error;
+      if (!data) throw new Error('Custom item insert returned no row');
+      createdItem = formatCustomItem(data);
+    } else {
       const sqlRes = await executeSqlite(
         'INSERT INTO custom_items (name, category, price, image, description) VALUES (?, ?, ?, ?, ?)',
         [name, category, numPrice, imgUrl, desc]
       );
-      if (!createdItem) {
-        createdItem = {
-          id: String(sqlRes.lastrowid || Date.now()),
-          name,
-          category,
-          price: numPrice,
-          raw_price: numPrice,
-          image: imgUrl,
-          description: desc,
-        };
-      }
-    } catch {}
+      if (!sqlRes.success) throw new Error('SQLite custom item insert failed');
+      createdItem = {
+        id: String(sqlRes.lastrowid),
+        name,
+        category,
+        price: numPrice < 50 ? numPrice * 100 : numPrice,
+        raw_price: numPrice,
+        image: imgUrl,
+        description: desc,
+      };
+    }
 
     const response = NextResponse.json({
       success: true,

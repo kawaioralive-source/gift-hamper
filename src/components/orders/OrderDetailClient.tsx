@@ -59,7 +59,6 @@ interface PaymentReceipt {
     name?: string;
     support_email?: string;
     website?: string;
-    verified_by?: string;
   };
   paid_at?: string;
 }
@@ -202,37 +201,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
       console.warn('Could not load live Razorpay receipt:', e);
     }
 
-    // Fallback receipt
-    if (orderData.payment_status === 'paid' || orderData.payment_id) {
-      setReceipt({
-        receipt_id: `REC-${(orderData.payment_id || orderData.order_number).slice(-8).toUpperCase()}`,
-        order_id: orderData.id,
-        order_number: orderData.order_number,
-        payment_id: orderData.payment_id || `pay_${orderData.order_number}`,
-        gateway: 'Razorpay Live Payment Gateway (India)',
-        amount: orderData.total_amount,
-        currency: 'INR',
-        status: 'captured',
-        payment_method: orderData.payment_method || 'Razorpay Live UPI / Card',
-        upi: {
-          vpa: '6387848961@ybl',
-          rrn: null,
-          upi_transaction_id: null,
-        },
-        customer: {
-          name: orderData.customer_name || orderData.recipient_name,
-          email: orderData.customer_email,
-          contact: orderData.customer_phone || orderData.recipient_phone,
-        },
-        merchant: {
-          name: brand.brand_name || 'KawaiOra Artisan Hampers',
-          support_email: brand.support_email || 'support@kawaiora.com',
-          website: 'https://kawaiora.com',
-          verified_by: 'Razorpay Certified Live Merchant',
-        },
-        paid_at: orderData.confirmed_at || orderData.created_at,
-      });
-    }
+    setReceipt(null);
   };
 
   const fetchOrder = async () => {
@@ -292,7 +261,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center bg-[#f3f4f6] dark:bg-slate-950">
-        <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
   }
@@ -341,15 +310,15 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Breadcrumbs */}
         <nav className="text-xs text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
-          <Link href="/" className="hover:text-amber-600 dark:hover:text-amber-400 hover:underline">
+          <Link href="/" className="hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline">
             Your Account
           </Link>
           <span>›</span>
-          <Link href="/orders" className="hover:text-amber-600 dark:hover:text-amber-400 hover:underline">
+          <Link href="/orders" className="hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline">
             Your Orders
           </Link>
           <span>›</span>
-          <span className="text-amber-700 dark:text-amber-400 font-medium">Order Details</span>
+          <span className="text-emerald-700 dark:text-emerald-400 font-medium">Order Details</span>
         </nav>
 
         {/* Title Header & Actions */}
@@ -367,8 +336,8 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
 
           <div className="flex flex-wrap items-center gap-2">
             {ticket && (ticket.status === 'pending' || ticket.status === 'under_review') ? (
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 rounded-md text-xs font-semibold">
-                <Clock className="w-3.5 h-3.5 animate-pulse text-amber-600" />
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 rounded-md text-xs font-semibold">
+                <Clock className="w-3.5 h-3.5 animate-pulse text-emerald-600" />
                 Cancellation Under Review ({ticket.ticket_number})
               </span>
             ) : canCancel ? (
@@ -403,7 +372,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
             className={cn(
               'mb-6 rounded-xl border p-4 sm:p-5 shadow-sm transition-all',
               (ticket.status === 'pending' || ticket.status === 'under_review') &&
-                'bg-amber-50/70 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800/60 text-amber-900 dark:text-amber-200',
+                'bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200',
               ticket.status === 'approved' &&
                 'bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200',
               ticket.status === 'rejected' &&
@@ -417,7 +386,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                 ) : ticket.status === 'rejected' ? (
                   <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
                 ) : (
-                  <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 animate-pulse" />
+                  <Clock className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 animate-pulse" />
                 )}
                 <div>
                   <h3 className="font-bold text-sm sm:text-base">
@@ -440,7 +409,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                 className={cn(
                   'self-start sm:self-auto px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-wider',
                   (ticket.status === 'pending' || ticket.status === 'under_review') &&
-                    'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200',
+                    'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200',
                   ticket.status === 'approved' &&
                     'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200',
                   ticket.status === 'rejected' &&
@@ -518,12 +487,12 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
 
             <div className="space-y-1.5">
               <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                <CreditCard className="w-4 h-4 text-amber-600" />
-                {receipt?.payment_method || order.payment_method || 'Razorpay Live'}
+                <CreditCard className="w-4 h-4 text-emerald-600" />
+                {receipt?.payment_method || order.payment_method || 'Not recorded'}
               </p>
               {receipt?.upi?.vpa && (
                 <p className="text-slate-500">
-                  UPI VPA: <span className="font-mono font-bold text-amber-700 dark:text-amber-400">{receipt.upi.vpa}</span>
+                  UPI VPA: <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{receipt.upi.vpa}</span>
                 </p>
               )}
               {receipt?.card && (
@@ -538,10 +507,11 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
               )}
               <div className="pt-2 mt-2 border-t border-slate-100 dark:border-slate-800">
                 <button
-                  onClick={() => setShowReceiptModal(true)}
-                  className="text-amber-600 dark:text-amber-400 hover:underline font-semibold flex items-center gap-1 text-xs"
+                  onClick={() => receipt && setShowReceiptModal(true)}
+                  disabled={!receipt}
+                  className="text-emerald-700 dark:text-emerald-300 hover:underline font-semibold flex items-center gap-1 text-xs disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline"
                 >
-                  <FileText className="w-3.5 h-3.5" /> View official payment receipt & invoice
+                  <FileText className="w-3.5 h-3.5" /> {receipt ? 'View payment receipt' : 'Payment receipt unavailable'}
                 </button>
               </div>
             </div>
@@ -559,7 +529,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
               </div>
               <div className="flex justify-between">
                 <span>Shipping & Handling:</span>
-                <span className="text-emerald-600 font-semibold">FREE</span>
+                <span className="font-semibold">{order.shipping_amount === 0 ? 'Free' : formatCurrency(order.shipping_amount)}</span>
               </div>
               {order.packaging_amount > 0 && (
                 <div className="flex justify-between">
@@ -569,7 +539,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
               )}
               <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white">
                 <span>Grand Total:</span>
-                <span className="text-amber-700 dark:text-amber-400 font-mono">
+                <span className="text-emerald-700 dark:text-emerald-400 font-mono">
                   {formatCurrency(order.total_amount)}
                 </span>
               </div>
@@ -605,7 +575,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Truck className="w-5 h-5 text-amber-600" />
+                  <Truck className="w-5 h-5 text-emerald-600" />
                   {statusHeading}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -641,7 +611,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                   <span className="text-[11px] text-slate-400 block">{formatDate(order.created_at)}</span>
                 </div>
                 <div>
-                  <span className={cn('font-bold block', (isPreparing || isPacked || isShipped || isDelivered) ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400')}>
+                  <span className={cn('font-bold block', (isPreparing || isPacked || isShipped || isDelivered) ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400')}>
                     {isPacked ? 'Packed' : 'Preparing'}
                   </span>
                   <span className="text-[11px] text-slate-400 block">{isPacked ? 'Quality Checked' : 'In Workshop'}</span>
@@ -674,30 +644,21 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
           <div className="space-y-6">
             {order.items.map((item, idx) => {
               const productName =
-                item.product?.name || item.custom_hamper?.name || 'Artisan Heritage Royal Hamper';
-              const productImage =
-                item.product?.images?.[0] ||
-                (String(item.product?.id) === '12' ? '/images/kawaiora-logo.jpg' : '/images/products/grand-royal.jpg');
+                item.product?.name || item.custom_hamper?.name || 'Gift item';
+              const productImage = item.product?.images?.[0] || '';
 
               return (
                 <div key={item.id || idx} className="flex flex-col sm:flex-row gap-5 pb-6 border-b border-slate-100 dark:border-slate-800 last:border-b-0">
                   {/* Thumbnail Image */}
                   <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-md overflow-hidden bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1 flex-shrink-0">
-                    <img
-                      src={productImage}
-                      alt={productName}
-                      className="w-full h-full object-contain"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/images/kawaiora-logo.jpg';
-                      }}
-                    />
+                    {productImage ? <img src={productImage} alt={productName} className="w-full h-full object-contain" /> : <Package className="h-8 w-8 text-slate-400" />}
                   </div>
 
                   {/* Product Metadata */}
                   <div className="flex-1 min-w-0">
                     <Link
                       href="/shop"
-                      className="font-bold text-base text-slate-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 hover:underline"
+                      className="font-bold text-base text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline"
                     >
                       {productName}
                     </Link>
@@ -712,9 +673,9 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
 
                     {/* Gift Message Card */}
                     {order.gift_message && (
-                      <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-md text-xs">
-                        <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 mb-0.5">
-                          <Gift className="w-3.5 h-3.5 text-amber-600" /> Attached Gift Message:
+                      <div className="mt-3 p-3 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 rounded-md text-xs">
+                        <span className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 mb-0.5">
+                          <Gift className="w-3.5 h-3.5 text-emerald-600" /> Attached Gift Message:
                         </span>
                         <p className="italic text-slate-700 dark:text-slate-300">"{order.gift_message}"</p>
                       </div>
@@ -740,28 +701,28 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
         </div>
 
         {/* Live Payment Receipt & Tax Invoice Modal */}
-        {showReceiptModal && (
+        {showReceiptModal && receipt && (
           <Modal
             isOpen={showReceiptModal}
             onClose={() => setShowReceiptModal(false)}
-            title="Official Payment Receipt & Tax Invoice"
+            title="Payment receipt"
             size="lg"
           >
             <div className="border border-slate-200 dark:border-slate-700 rounded-xl p-6 bg-white dark:bg-slate-900 shadow-sm text-xs">
               {/* Receipt Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700 gap-4">
                 <div>
-                  <h2 className="text-xl font-bold tracking-tight text-amber-700 dark:text-amber-400 uppercase">
+                  <h2 className="text-xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400 uppercase">
                     {brand.brand_name || 'KAWAIORA ARTISAN HAMPERS'}
                   </h2>
                   <p className="text-slate-500">{brand.brand_tagline || 'Luxury Handcrafted Hampers & Nationwide Gifting'}</p>
                   <p className="font-mono text-slate-600 dark:text-slate-400 mt-0.5">
-                    GSTIN / Reg: 27AABCK9901M1Z5 • {brand.support_address || 'Mumbai, India'}
+                    {brand.support_address || 'India'}
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
-                    <Check className="w-3.5 h-3.5" /> Razorpay Live Verified
+                    <Check className="w-3.5 h-3.5" /> Payment recorded
                   </span>
                   <p className="font-bold text-slate-900 dark:text-white mt-1">
                     Receipt #{receipt?.receipt_id || `REC-${order.order_number}`}
@@ -774,7 +735,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                 <div>
                   <span className="text-slate-500 block">Payment ID</span>
                   <span className="font-mono font-bold text-slate-900 dark:text-white block truncate">
-                    {receipt?.payment_id || order.payment_id}
+                    {receipt?.payment_id || order.payment_id || 'Not recorded'}
                   </span>
                 </div>
                 <div>
@@ -854,7 +815,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                 </div>
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>Shipping & Delivery</span>
-                  <span className="text-emerald-600 font-semibold">FREE</span>
+                  <span className="font-semibold">{order.shipping_amount === 0 ? 'Free' : formatCurrency(order.shipping_amount)}</span>
                 </div>
                 {order.packaging_amount > 0 && (
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
@@ -863,8 +824,8 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                   </div>
                 )}
                 <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-2 border-t border-slate-200 dark:border-slate-700">
-                  <span>Total Amount Paid (Razorpay Captured)</span>
-                  <span className="text-amber-700 dark:text-amber-400 font-mono text-base">
+                  <span>Total paid</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-mono text-base">
                     {formatCurrency(order.total_amount)}
                   </span>
                 </div>
@@ -873,7 +834,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
               {/* Footer Actions */}
               <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-[11px] text-slate-400">
-                  Digitally generated and verified by Razorpay Live Gateway.
+                  Payment details shown here come from the order record.
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -907,9 +868,9 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
             size="md"
           >
             <div className="space-y-4 py-2 text-slate-800 dark:text-slate-200">
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg border border-emerald-200/80 dark:border-emerald-800/60 text-xs text-emerald-900 dark:text-emerald-200 space-y-1">
                 <p className="font-semibold flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   Admin-Approved Cancellation Process
                 </p>
                 <p className="text-[11px] leading-relaxed">
@@ -924,7 +885,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                 <select
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 dark:text-white"
+                  className="w-full text-xs p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-white"
                 >
                   {CANCEL_REASONS.map((r) => (
                     <option key={r} value={r}>
@@ -943,7 +904,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                   onChange={(e) => setCancelDescription(e.target.value)}
                   placeholder="Please provide any additional context (e.g., recipient requested rescheduling, new address needed, changed gift selection)..."
                   rows={3}
-                  className="w-full text-xs p-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 dark:text-white"
+                  className="w-full text-xs p-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-900 dark:text-white"
                 />
               </div>
 

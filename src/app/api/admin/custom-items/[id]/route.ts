@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
+import { isSupabaseAdminOffline } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,68 +41,32 @@ export async function PUT(
     if (body.image !== undefined) updateData.image = body.image;
     if (body.description !== undefined) updateData.description = body.description;
 
-    let updatedItem = null;
+    let updatedItem: ReturnType<typeof formatCustomItem> | null;
 
-    // 1. Supabase update
-    try {
+    if (!isSupabaseAdminOffline()) {
       const supabase = createAdminClient();
       const { data, error } = await supabase
         .from('custom_items')
         .update(updateData)
         .eq('id', numId)
         .select()
-        .single();
-
-      if (!error && data) {
-        updatedItem = formatCustomItem(data);
-      }
-    } catch (e) {
-      console.warn('Supabase update custom_items error:', e);
-    }
-
-    // 2. Direct PG update if available
-    try {
-      const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:daxmu8-sajgih-seThok@db.qeptxbbzsnzwgulxigle.supabase.co:5432/postgres';
-      if (!updatedItem && dbUrl) {
-        const { Client } = await import('pg');
-        const pgClient = new Client({
-          connectionString: dbUrl,
-          ssl: { rejectUnauthorized: false },
-        });
-        await pgClient.connect();
-        const sets: string[] = [];
-        const vals: any[] = [];
-        let i = 1;
-        for (const [k, v] of Object.entries(updateData)) {
-          sets.push(`${k} = $${i}`);
-          vals.push(v);
-          i++;
-        }
-        vals.push(numId);
-        const res = await pgClient.query(`UPDATE custom_items SET ${sets.join(', ')} WHERE id = $${i} RETURNING *`, vals);
-        await pgClient.end();
-        if (res.rows && res.rows[0]) {
-          updatedItem = formatCustomItem(res.rows[0]);
-        }
-      }
-    } catch (e) {
-      console.warn('Direct PG update error:', e);
-    }
-
-    // 3. SQLite update
-    try {
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ success: false, error: 'Custom item not found' }, { status: 404 });
+      updatedItem = formatCustomItem(data);
+    } else {
       const sets: string[] = [];
       const vals: any[] = [];
-      for (const [k, v] of Object.entries(updateData)) {
-        sets.push(`${k} = ?`);
-        vals.push(v);
+      for (const [key, value] of Object.entries(updateData)) {
+        sets.push(`${key} = ?`);
+        vals.push(value);
       }
+      if (!sets.length) return NextResponse.json({ success: false, error: 'No fields to update' }, { status: 400 });
       vals.push(numId);
-      await executeSqlite(`UPDATE custom_items SET ${sets.join(', ')} WHERE id = ?`, vals);
-      if (!updatedItem) {
-        updatedItem = { id: String(numId), ...updateData };
-      }
-    } catch {}
+      const result = await executeSqlite(`UPDATE custom_items SET ${sets.join(', ')} WHERE id = ?`, vals);
+      if (!result.success) throw new Error('SQLite custom item update failed');
+      updatedItem = { id: String(numId), ...updateData } as ReturnType<typeof formatCustomItem>;
+    }
 
     const response = NextResponse.json({
       success: true,
@@ -128,37 +93,22 @@ export async function DELETE(
 
     const resolved = await Promise.resolve(params);
     const id = resolved.id;
-    const numId = Number(id);
+    const numId = /^\d+$/.test(id) ? Number(id) : NaN;
+    if (!Number.isFinite(numId)) {
+      return NextResponse.json({ success: false, error: 'Invalid custom item ID' }, { status: 400 });
+    }
 
-    // 1. Supabase delete
-    try {
+    if (isSupabaseAdminOffline()) {
+      const rows = await querySqlite('SELECT id FROM custom_items WHERE id = ? LIMIT 1', [numId]);
+      if (!rows.length) return NextResponse.json({ success: false, error: 'Custom item not found' }, { status: 404 });
+      const result = await executeSqlite('DELETE FROM custom_items WHERE id = ?', [numId]);
+      if (!result.success) throw new Error('SQLite custom item deletion failed');
+    } else {
       const supabase = createAdminClient();
-      await supabase.from('custom_items').delete().eq('id', numId);
-    } catch (e) {
-      console.error('Supabase delete custom_items error:', e);
+      const { data, error } = await supabase.from('custom_items').delete().eq('id', numId).select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ success: false, error: 'Custom item not found' }, { status: 404 });
     }
-
-    // 2. Direct PG delete
-    try {
-      const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:daxmu8-sajgih-seThok@db.qeptxbbzsnzwgulxigle.supabase.co:5432/postgres';
-      if (dbUrl) {
-        const { Client } = await import('pg');
-        const pgClient = new Client({
-          connectionString: dbUrl,
-          ssl: { rejectUnauthorized: false },
-        });
-        await pgClient.connect();
-        await pgClient.query('DELETE FROM custom_items WHERE id = $1', [numId]);
-        await pgClient.end();
-      }
-    } catch (e) {
-      console.warn('Direct PG delete error:', e);
-    }
-
-    // 3. SQLite delete
-    try {
-      await executeSqlite('DELETE FROM custom_items WHERE id = ?', [numId]);
-    } catch {}
 
     const response = NextResponse.json({
       success: true,

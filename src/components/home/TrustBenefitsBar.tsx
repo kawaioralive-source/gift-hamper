@@ -1,27 +1,27 @@
 'use client';
 
-import { Truck, Ribbon, PenLine, ShieldCheck } from 'lucide-react';
+import { Truck, Ribbon, PenLine, CreditCard } from 'lucide-react';
 
 const BENEFITS = [
   {
     icon: Truck,
-    title: '🦇 Ghostly Fast Express Dispatch',
-    description: 'Safe 2-3 business days delivery with live SMS & WhatsApp tracking',
+    title: 'Delivery availability by PIN',
+    description: 'Check delivery coverage and estimated timing for your area at checkout.',
   },
   {
     icon: Ribbon,
-    title: '🎃 Luxury Keepsake Packaging',
-    description: 'Handcrafted rigid gift box with double-faced satin ribbon finish',
+    title: 'Gift-ready packaging',
+    description: 'Choose from the packaging options shown for your selected hamper.',
   },
   {
     icon: PenLine,
-    title: '📜 Free Handwritten Card',
-    description: 'Complimentary textured greeting card with your bespoke message',
+    title: 'Personal gift message',
+    description: 'Add a message to your gift during checkout.',
   },
   {
-    icon: ShieldCheck,
-    title: '🛡️ 100% Secure Payments',
-    description: '256-bit encrypted Razorpay gateway supporting UPI, Cards & EMI',
+    icon: CreditCard,
+    title: 'Payment Choices at Checkout',
+    description: 'Review the available payment methods when you place your order.',
   },
 ];
 

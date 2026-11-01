@@ -56,10 +56,10 @@ export default function CorporateGiftingPage() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Hero Header */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-amber-950/20 via-slate-900 to-slate-950 text-white py-16 lg:py-24 border-b border-amber-900/30">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(245,158,11,0.15),transparent_50%)]" />
+      <section className="relative overflow-hidden bg-gradient-to-b from-emerald-950/20 via-slate-900 to-slate-950 text-white py-16 lg:py-24 border-b border-emerald-900/30">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.16),transparent_50%)]" />
         <div className="container-custom relative px-4 text-center max-w-4xl mx-auto">
-          <Badge variant="amber" className="mb-4 text-xs tracking-wider uppercase px-3 py-1 inline-flex items-center gap-1.5">
+          <Badge variant="success" className="mb-4 text-xs tracking-wider uppercase px-3 py-1 inline-flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             Enterprise & VIP Client Gifting
           </Badge>
@@ -72,13 +72,13 @@ export default function CorporateGiftingPage() {
 
           <div className="mt-8 flex flex-wrap justify-center gap-4 text-xs sm:text-sm text-slate-300">
             <span className="flex items-center gap-1.5 bg-slate-800/60 px-3 py-1.5 rounded-full border border-slate-700">
-              <CheckCircle2 className="w-4 h-4 text-amber-400" /> Custom Logo Embossing
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Custom Logo Embossing
             </span>
             <span className="flex items-center gap-1.5 bg-slate-800/60 px-3 py-1.5 rounded-full border border-slate-700">
-              <Truck className="w-4 h-4 text-amber-400" /> Individual Multi-Address Shipping
+              <Truck className="w-4 h-4 text-emerald-400" /> Individual Multi-Address Shipping
             </span>
             <span className="flex items-center gap-1.5 bg-slate-800/60 px-3 py-1.5 rounded-full border border-slate-700">
-              <Award className="w-4 h-4 text-amber-400" /> Dedicated Account Concierge
+              <Award className="w-4 h-4 text-emerald-400" /> Dedicated Account Concierge
             </span>
           </div>
         </div>
@@ -97,11 +97,11 @@ export default function CorporateGiftingPage() {
               <p className="text-xs text-slate-500 mt-2">Includes custom printed logo cards & satin ribbon styling in corporate brand colors.</p>
             </Card>
 
-            <Card variant="elevated" padding="md" className="border-amber-500/50 relative text-center bg-gradient-to-b from-amber-500/5 to-transparent">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-slate-950 font-bold text-[10px] tracking-wider uppercase px-3 py-0.5 rounded-full">
+            <Card variant="elevated" padding="md" className="border-emerald-500/50 relative text-center bg-gradient-to-b from-emerald-500/5 to-transparent">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-500 text-slate-950 font-bold text-[10px] tracking-wider uppercase px-3 py-0.5 rounded-full">
                 Most Popular
               </div>
-              <Badge variant="amber" className="mb-3">Tier 2: 100 - 249 Hampers</Badge>
+              <Badge variant="success" className="mb-3">Tier 2: 100 - 249 Hampers</Badge>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white">15% Volume Privilege</h3>
               <p className="text-xs text-slate-500 mt-2">Includes foil-stamped luxury boxes, bespoke item swaps, and nationwide individual doorstep delivery.</p>
             </Card>
@@ -127,7 +127,7 @@ export default function CorporateGiftingPage() {
               <p className="text-slate-600 dark:text-slate-400 text-sm max-w-lg mx-auto mb-4">
                 Your corporate proposal request has been logged under reference code:
               </p>
-              <div className="inline-block px-4 py-2 bg-slate-900 text-amber-400 font-mono font-bold text-lg rounded-xl mb-6">
+              <div className="inline-block px-4 py-2 bg-slate-900 text-emerald-400 font-mono font-bold text-lg rounded-xl mb-6">
                 {submittedReference}
               </div>
               <p className="text-xs text-slate-500 mb-8 max-w-md mx-auto">
@@ -146,7 +146,7 @@ export default function CorporateGiftingPage() {
             <Card variant="elevated" padding="lg" className="border-slate-200 dark:border-slate-800">
               <div className="mb-8">
                 <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Building2 className="w-6 h-6 text-amber-600" />
+                  <Building2 className="w-6 h-6 text-emerald-600" />
                   Request a Custom Corporate Quotation
                 </h2>
                 <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
@@ -164,7 +164,7 @@ export default function CorporateGiftingPage() {
                       value={formData.company_name}
                       onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
                       placeholder="e.g. Apex Global Solutions"
-                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
                   <div>
@@ -175,7 +175,7 @@ export default function CorporateGiftingPage() {
                       value={formData.contact_person}
                       onChange={(e) => setFormData({ ...formData, contact_person: e.target.value })}
                       placeholder="e.g. Rajesh Khurana (HR / Procurement)"
-                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
                 </div>
@@ -189,7 +189,7 @@ export default function CorporateGiftingPage() {
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="e.g. rajesh@apexsolutions.com"
-                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
                   <div>
@@ -200,7 +200,7 @@ export default function CorporateGiftingPage() {
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       placeholder="e.g. +91 98765 43210"
-                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
                 </div>
@@ -214,7 +214,7 @@ export default function CorporateGiftingPage() {
                       required
                       value={formData.quantity}
                       onChange={(e) => setFormData({ ...formData, quantity: parseInt(e.target.value, 10) || 5 })}
-                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     />
                   </div>
                   <div>
@@ -222,7 +222,7 @@ export default function CorporateGiftingPage() {
                     <select
                       value={formData.budget_range}
                       onChange={(e) => setFormData({ ...formData, budget_range: e.target.value })}
-                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
                       <option value="₹1,500 - ₹3,000">₹1,500 - ₹3,000</option>
                       <option value="₹3,000 - ₹5,000 per hamper">₹3,000 - ₹5,000</option>
@@ -235,7 +235,7 @@ export default function CorporateGiftingPage() {
                     <select
                       value={formData.occasion}
                       onChange={(e) => setFormData({ ...formData, occasion: e.target.value })}
-                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                     >
                       <option value="Festive / Diwali Gifting">Diwali / Festive Gifting</option>
                       <option value="New Year & Year-End">New Year & Holidays</option>
@@ -251,7 +251,7 @@ export default function CorporateGiftingPage() {
                   <select
                     value={formData.delivery_locations}
                     onChange={(e) => setFormData({ ...formData, delivery_locations: e.target.value })}
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="Single Bulk Drop at Company HQ">Single Bulk Delivery at Company HQ / Warehouse</option>
                     <option value="Pan-India Multi-Location Direct to Employees/Clients">Individual Direct-to-Doorstep Pan-India Multi-Delivery</option>
@@ -268,7 +268,7 @@ export default function CorporateGiftingPage() {
                     value={formData.customization_requirements}
                     onChange={(e) => setFormData({ ...formData, customization_requirements: e.target.value })}
                     placeholder="e.g. Include company logo on box lid, custom branded greeting card, specific gourmet items, dietary preferences (100% vegetarian, sugar-free, etc.)."
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
 
@@ -277,7 +277,7 @@ export default function CorporateGiftingPage() {
                     type="submit"
                     variant="primary"
                     size="lg"
-                    className="w-full justify-center font-bold shadow-lg shadow-amber-500/25 py-3.5 rounded-xl text-base"
+                    className="w-full justify-center font-bold shadow-lg shadow-emerald-500/25 py-3.5 rounded-xl text-base"
                     isLoading={submitting}
                     leftIcon={<Send className="w-5 h-5" />}
                   >

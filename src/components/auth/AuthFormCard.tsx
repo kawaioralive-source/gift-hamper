@@ -207,8 +207,8 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
               <Gift className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-sm text-white">50,000+ Hampers Delivered</p>
-              <p className="text-xs text-rose-200/70">Pan-India express gifting network</p>
+              <p className="font-bold text-sm text-white">Thoughtful Gift Hampers</p>
+              <p className="text-xs text-rose-200/70">Browse gifts for the moments that matter.</p>
             </div>
           </div>
 
@@ -217,8 +217,8 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
               <Star className="w-5 h-5 fill-white text-white" />
             </div>
             <div>
-              <p className="font-bold text-sm text-white">4.9 / 5 Gifting Satisfaction</p>
-              <p className="text-xs text-rose-200/70">Over 12,000+ five-star verified reviews</p>
+              <p className="font-bold text-sm text-white">Make It Personal</p>
+              <p className="text-xs text-rose-200/70">Create a custom hamper and add a message.</p>
             </div>
           </div>
 
@@ -227,8 +227,8 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-sm text-white">White-Glove Safe Transit</p>
-              <p className="text-xs text-rose-200/70">Temperature protected & pristine boxing</p>
+              <p className="font-bold text-sm text-white">Delivery Details Up Front</p>
+              <p className="text-xs text-rose-200/70">Check PIN code coverage before you order.</p>
             </div>
           </div>
         </div>
@@ -565,7 +565,7 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
         <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-4 text-[11px] text-slate-400">
           <span className="flex items-center gap-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            256-Bit SSL Encrypted
+            Your account information stays private
           </span>
           <span>•</span>
           <span>100% Verified Gifting</span>

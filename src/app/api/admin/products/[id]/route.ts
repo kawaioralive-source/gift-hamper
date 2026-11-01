@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
+import { isSupabaseAdminOffline } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -231,54 +232,24 @@ export async function DELETE(
       );
     }
 
-    const numId = Number(id);
-
-    // 1. Delete from Supabase via Admin client
-    try {
+    const numericId = /^\d+$/.test(id) ? Number(id) : null;
+    if (isSupabaseAdminOffline()) {
+      const rows = numericId === null
+        ? await querySqlite(`SELECT id FROM products WHERE slug = ? LIMIT 1`, [id])
+        : await querySqlite(`SELECT id FROM products WHERE id = ? LIMIT 1`, [numericId]);
+      if (!rows.length) return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
+      const result = numericId === null
+        ? await executeSqlite(`DELETE FROM products WHERE slug = ?`, [id])
+        : await executeSqlite(`DELETE FROM products WHERE id = ?`, [numericId]);
+      if (!result.success) throw new Error('SQLite product deletion failed');
+    } else {
       const supabase = createAdminClient();
       let query = supabase.from('products').delete();
-      if (!isNaN(numId)) {
-        query = query.or(`id.eq.${numId},slug.eq.${id}`);
-      } else {
-        query = query.eq('slug', id);
-      }
-      const { error } = await query;
-      if (error) {
-        console.warn('Supabase product delete warning:', error.message);
-      }
-    } catch (e) {
-      console.error('Supabase admin delete error:', e);
+      query = numericId === null ? query.eq('slug', id) : query.eq('id', numericId);
+      const { data, error } = await query.select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
     }
-
-    // 2. Direct PostgreSQL fallback if DATABASE_URL available
-    try {
-      const dbUrl = process.env.DATABASE_URL || 'postgresql://postgres:daxmu8-sajgih-seThok@db.qeptxbbzsnzwgulxigle.supabase.co:5432/postgres';
-      if (dbUrl) {
-        const { Client } = await import('pg');
-        const pgClient = new Client({
-          connectionString: dbUrl,
-          ssl: { rejectUnauthorized: false },
-        });
-        await pgClient.connect();
-        if (!isNaN(numId)) {
-          await pgClient.query('DELETE FROM products WHERE id = $1 OR slug = $2', [numId, id]);
-        } else {
-          await pgClient.query('DELETE FROM products WHERE slug = $1', [id]);
-        }
-        await pgClient.end();
-      }
-    } catch (e) {
-      console.warn('Direct PG delete notice:', e);
-    }
-
-    // 3. Delete from SQLite
-    try {
-      if (!isNaN(numId)) {
-        await executeSqlite(`DELETE FROM products WHERE id = ? OR slug = ?`, [numId, id]);
-      } else {
-        await executeSqlite(`DELETE FROM products WHERE slug = ?`, [id]);
-      }
-    } catch {}
 
     const response = NextResponse.json({
       success: true,

@@ -11,7 +11,7 @@ export default function PrivacyPage() {
     <div className="container-custom py-16 max-w-3xl mx-auto space-y-6">
       <h1 className="text-3xl font-bold">Privacy Policy</h1>
       <Card padding="lg" className="space-y-4 text-sm text-slate-600 dark:text-slate-300">
-        <p>Your privacy is important to us. We use 256-bit SSL encryption to protect your transaction details and personal information.</p>
+        <p>Your privacy is important to us. Payment details are handled through the payment method selected at checkout. Please contact us if you have questions about the information used to process an order.</p>
       </Card>
     </div>
   );

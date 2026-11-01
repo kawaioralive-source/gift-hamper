@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Building2,
   Search,
@@ -47,7 +47,7 @@ interface CorporateInquiry {
 
 const STATUS_COLORS: Record<string, string> = {
   new: 'rose',
-  contacted: 'amber',
+  contacted: 'emerald',
   proposal_sent: 'blue',
   confirmed: 'emerald',
   closed: 'slate',
@@ -70,26 +70,28 @@ export function AdminCorporateClient() {
   const [editingNotes, setEditingNotes] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  useEffect(() => {
-    fetchInquiries();
-  }, []);
-
-  const fetchInquiries = async () => {
-    setLoading(true);
+  const fetchInquiries = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch('/api/corporate');
       const data = await res.json();
       if (res.ok && data.success) {
         setInquiries(data.data || []);
-      } else {
+      } else if (!silent) {
         toast.error(data.error || 'Failed to load corporate inquiries');
       }
     } catch {
-      toast.error('Network error loading inquiries');
+      if (!silent) toast.error('Network error loading inquiries');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void fetchInquiries();
+    const refreshInterval = window.setInterval(() => void fetchInquiries(true), 15000);
+    return () => window.clearInterval(refreshInterval);
+  }, [fetchInquiries]);
 
   const handleUpdateStatus = async (inquiryId: string | number, newStatus: string, notes?: string) => {
     setUpdatingStatus(true);
@@ -105,7 +107,9 @@ export function AdminCorporateClient() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        toast.success(`Inquiry status updated to ${STATUS_LABELS[newStatus] || newStatus}`);
+        toast.success(data.status_email_sent
+          ? `Status updated and email sent to the customer.`
+          : `Inquiry status updated to ${STATUS_LABELS[newStatus] || newStatus}`);
         setInquiries((prev) =>
           prev.map((it) =>
             it.id === inquiryId ? { ...it, status: newStatus as any, ...(notes !== undefined ? { notes } : {}) } : it
@@ -147,7 +151,7 @@ export function AdminCorporateClient() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
-            <Building2 className="w-7 h-7 text-amber-600 dark:text-amber-400" />
+            <Building2 className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
             Corporate & Bulk Inquiries
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
@@ -157,7 +161,7 @@ export function AdminCorporateClient() {
         <Button
           variant="outline"
           size="sm"
-          onClick={fetchInquiries}
+          onClick={() => fetchInquiries()}
           leftIcon={<RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />}
         >
           Refresh Leads
@@ -177,7 +181,7 @@ export function AdminCorporateClient() {
         </Card>
 
         <Card variant="default" padding="md" className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold">
             <Clock className="w-6 h-6" />
           </div>
           <div>
@@ -217,7 +221,7 @@ export function AdminCorporateClient() {
               placeholder="Search by company, contact person, email, or ref code..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 
@@ -226,7 +230,7 @@ export function AdminCorporateClient() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-sm px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
+              className="text-sm px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
             >
               <option value="">All Statuses</option>
               <option value="new">New Leads</option>
@@ -243,7 +247,7 @@ export function AdminCorporateClient() {
       <Card variant="default" padding="none" className="overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
-            <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+            <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
             <p className="text-xs text-slate-500">Loading enterprise corporate inquiries...</p>
           </div>
         ) : filteredInquiries.length === 0 ? (
@@ -275,7 +279,7 @@ export function AdminCorporateClient() {
 
                   return (
                     <tr key={inq.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-                      <td className="py-4 px-4 font-mono font-bold text-amber-700 dark:text-amber-400">
+                      <td className="py-4 px-4 font-mono font-bold text-emerald-700 dark:text-emerald-400">
                         {inq.reference_code}
                       </td>
                       <td className="py-4 px-4">
@@ -294,7 +298,7 @@ export function AdminCorporateClient() {
                         <span className="font-extrabold text-slate-900 dark:text-white text-sm">
                           {inq.quantity} Hampers
                         </span>
-                        <span className="block text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+                        <span className="block text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
                           {tierDiscount} Discount
                         </span>
                       </td>
@@ -364,22 +368,22 @@ export function AdminCorporateClient() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl space-y-1.5 border border-slate-200 dark:border-slate-700">
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Contact Information</span>
-                <p className="text-slate-800 dark:text-slate-200 font-medium">Email: <a href={`mailto:${selectedInquiry.email}`} className="text-amber-600 hover:underline">{selectedInquiry.email}</a></p>
-                <p className="text-slate-800 dark:text-slate-200 font-medium">Phone: <a href={`tel:${selectedInquiry.phone}`} className="text-amber-600 hover:underline">{selectedInquiry.phone}</a></p>
+                <p className="text-slate-800 dark:text-slate-200 font-medium">Email: <a href={`mailto:${selectedInquiry.email}`} className="text-emerald-600 hover:underline">{selectedInquiry.email}</a></p>
+                <p className="text-slate-800 dark:text-slate-200 font-medium">Phone: <a href={`tel:${selectedInquiry.phone}`} className="text-emerald-600 hover:underline">{selectedInquiry.phone}</a></p>
                 <p className="text-slate-500">Delivery Scope: {selectedInquiry.delivery_locations}</p>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl space-y-1.5 border border-slate-200 dark:border-slate-700">
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Order Parameters</span>
-                <p className="text-slate-800 dark:text-slate-200 font-medium">Quantity: <strong className="text-amber-600 font-bold">{selectedInquiry.quantity} Units</strong></p>
+                <p className="text-slate-800 dark:text-slate-200 font-medium">Quantity: <strong className="text-emerald-600 font-bold">{selectedInquiry.quantity} Units</strong></p>
                 <p className="text-slate-800 dark:text-slate-200 font-medium">Target Budget: {selectedInquiry.budget_range}</p>
                 <p className="text-slate-500">Target Delivery: {selectedInquiry.expected_delivery_date ? formatDate(selectedInquiry.expected_delivery_date) : 'Flexible Timeline'}</p>
               </div>
             </div>
 
             {selectedInquiry.customization_requirements && (
-              <div className="p-3 bg-amber-50 dark:bg-amber-950/20 rounded-xl border border-amber-200 dark:border-amber-900/50">
-                <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider block mb-1">
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200 dark:border-emerald-900/50">
+                <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block mb-1">
                   Customization & Branding Specifications
                 </span>
                 <p className="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
@@ -397,7 +401,7 @@ export function AdminCorporateClient() {
                 onChange={(e) => setEditingNotes(e.target.value)}
                 rows={3}
                 placeholder="Log internal conversation, custom quotation sent amount, product combinations selected..."
-                className="w-full text-xs p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full text-xs p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
 

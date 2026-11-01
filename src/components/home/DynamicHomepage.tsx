@@ -45,19 +45,12 @@ export function DynamicHomepage({ initialConfig }: DynamicHomepageProps) {
   const [sectionsVisibility, setSectionsVisibility] = useState<Record<string, boolean>>(
     initialConfig?.sections_visibility || {}
   );
-  const [promoBanner, setPromoBanner] = useState<{ active: boolean; text: string }>({
-    active: initialConfig?.promotional_banner_active ?? true,
-    text: initialConfig?.promotional_banner_text || '🌿 Special Welcome Offer: Use code WELCOME10 for 10% off your first luxury order!',
-  });
 
   useEffect(() => {
     if (siteImagesLoading) return;
 
     async function loadLayout() {
       try {
-        if (siteImages.halloween_banner.active) {
-          setPromoBanner({ active: true, text: siteImages.halloween_banner.banner_text });
-        }
         const res = await fetch('/api/homepage-editor');
         if (res.ok) {
           const json = await res.json();
@@ -73,12 +66,6 @@ export function DynamicHomepage({ initialConfig }: DynamicHomepageProps) {
               setSectionsVisibility({
                 ...json.data.sections_visibility,
                 story_highlights: json.data.sections_visibility.story_highlights ?? true,
-              });
-            }
-            if (!siteImages.halloween_banner.active && json.data.promotional_banner_text) {
-              setPromoBanner({
-                active: json.data.promotional_banner_active ?? true,
-                text: json.data.promotional_banner_text,
               });
             }
           }
@@ -106,9 +93,9 @@ export function DynamicHomepage({ initialConfig }: DynamicHomepageProps) {
       case 'shop_by_mood':
         return <ShopByMood key="moods" />;
       case 'promotions':
-        return promoBanner.active ? (
+        return siteImages.halloween_banner.active ? (
           <div key="promotions" className="bg-gradient-to-r from-amber-600 via-rose-600 to-amber-700 text-white text-center py-2.5 px-4 text-xs sm:text-sm font-bold tracking-wide shadow-inner">
-            <span>{promoBanner.text}</span>
+            <span>{siteImages.halloween_banner.banner_text}</span>
           </div>
         ) : null;
       case 'occasions':

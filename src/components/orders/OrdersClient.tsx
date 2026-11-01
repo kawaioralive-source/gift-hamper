@@ -24,6 +24,7 @@ import { cn, formatCurrency, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
+import toast from 'react-hot-toast';
 
 interface PaymentReceipt {
   receipt_id: string;
@@ -55,7 +56,6 @@ interface PaymentReceipt {
     name?: string;
     support_email?: string;
     website?: string;
-    verified_by?: string;
   };
   paid_at?: string;
 }
@@ -168,34 +168,7 @@ export function OrdersClient() {
     if (order.receipt) {
       setSelectedReceipt({ receipt: order.receipt, order });
     } else {
-      // Construct fallback live receipt
-      const fallbackReceipt: PaymentReceipt = {
-        receipt_id: `REC-${(order.payment_id || order.order_number).slice(-8).toUpperCase()}`,
-        order_id: order.id,
-        order_number: order.order_number,
-        payment_id: order.payment_id || `pay_${order.order_number}`,
-        gateway: 'Razorpay Live Payment Gateway (India)',
-        amount: order.total_amount,
-        currency: 'INR',
-        status: order.payment_status === 'paid' ? 'captured' : 'pending',
-        payment_method: order.payment_method || 'Razorpay Live UPI / Card',
-        upi: {
-          vpa: '6387848961@ybl',
-          rrn: null,
-          upi_transaction_id: null,
-        },
-        customer: {
-          name: order.customer_name || order.recipient_name,
-        },
-        merchant: {
-          name: 'KawaiOra Artisan Hampers',
-          support_email: 'support@kawaiora.com',
-          website: 'https://kawaiora.com',
-          verified_by: 'Razorpay Certified Live Merchant',
-        },
-        paid_at: order.confirmed_at || order.created_at,
-      };
-      setSelectedReceipt({ receipt: fallbackReceipt, order });
+      toast.error('Payment receipt details are not available for this order yet.');
     }
   };
 
@@ -228,11 +201,11 @@ export function OrdersClient() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Breadcrumb Navigation */}
         <nav className="text-xs text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-1.5">
-          <Link href="/" className="hover:text-amber-600 dark:hover:text-amber-400 hover:underline">
+          <Link href="/" className="hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline">
             Your Account
           </Link>
           <span>›</span>
-          <span className="text-amber-700 dark:text-amber-400 font-medium">Your Orders</span>
+          <span className="text-emerald-700 dark:text-emerald-400 font-medium">Your Orders</span>
         </nav>
 
         {/* Header & Search Bar */}
@@ -248,7 +221,7 @@ export function OrdersClient() {
                 placeholder="Search all orders"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3.5 py-2 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 shadow-inner"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3.5 py-2 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 shadow-inner"
               />
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             </div>
@@ -275,7 +248,7 @@ export function OrdersClient() {
               className={cn(
                 'pb-2.5 px-1 whitespace-nowrap transition-colors relative font-semibold',
                 activeTab === tab.id
-                  ? 'text-amber-600 dark:text-amber-400 border-b-2 border-amber-600 dark:border-amber-400'
+                  ? 'text-emerald-600 dark:text-emerald-400 border-b-2 border-emerald-600 dark:border-emerald-400'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               )}
             >
@@ -292,7 +265,7 @@ export function OrdersClient() {
           </p>
           <button
             onClick={fetchOrders}
-            className="inline-flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400 hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Refresh List
           </button>
@@ -301,7 +274,7 @@ export function OrdersClient() {
         {/* Content Body */}
         {loading ? (
           <div className="bg-white dark:bg-slate-900 rounded-lg p-12 text-center border border-slate-200 dark:border-slate-800">
-            <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+            <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
             <p className="text-sm text-slate-500">Loading your order records...</p>
           </div>
         ) : filteredOrders.length === 0 ? (
@@ -343,17 +316,17 @@ export function OrdersClient() {
               {/* Receipt Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700 gap-4">
                 <div>
-                  <h2 className="text-xl font-bold tracking-tight text-amber-700 dark:text-amber-400">
+                  <h2 className="text-xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
                     KAWAIORA ARTISAN HAMPERS
                   </h2>
                   <p className="text-xs text-slate-500">Luxury Handcrafted Hampers & Nationwide Gifting</p>
                   <p className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-1">
-                    GSTIN / Reg: 27AABCK9901M1Z5 • Mumbai, India
+                    Mumbai, India
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
-                    <Check className="w-3.5 h-3.5" /> Razorpay Live Verified
+                    <Check className="w-3.5 h-3.5" /> Payment recorded
                   </span>
                   <p className="text-xs font-bold text-slate-900 dark:text-white mt-1">
                     Receipt #{selectedReceipt.receipt.receipt_id}
@@ -446,17 +419,17 @@ export function OrdersClient() {
                 </div>
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>Shipping & Delivery</span>
-                  <span className="text-emerald-600 font-semibold">FREE</span>
+                  <span className="font-semibold">{selectedReceipt.order.shipping_amount === 0 ? 'Free' : formatCurrency(selectedReceipt.order.shipping_amount)}</span>
                 </div>
                 {selectedReceipt.order.packaging_amount > 0 && (
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Luxury Satin Gift Packaging</span>
+                    <span>Gift packaging</span>
                     <span className="font-mono">{formatCurrency(selectedReceipt.order.packaging_amount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-2 border-t border-slate-200 dark:border-slate-700">
-                  <span>Total Amount Paid (Razorpay Captured)</span>
-                  <span className="text-amber-700 dark:text-amber-400 font-mono text-base">
+                  <span>Total paid</span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-mono text-base">
                     {formatCurrency(selectedReceipt.receipt.amount || selectedReceipt.order.total_amount)}
                   </span>
                 </div>
@@ -465,14 +438,14 @@ export function OrdersClient() {
               {/* Footer Actions */}
               <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-[11px] text-slate-400">
-                  This is a digitally verified receipt generated directly via the Razorpay Live Gateway.
+                  Payment details shown here come from the order record.
                 </p>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => window.print()}
                     className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-black text-white rounded-md text-xs font-semibold shadow-sm transition-all"
                   >
-                    <Printer className="w-3.5 h-3.5" /> Print Tax Receipt
+                    <Printer className="w-3.5 h-3.5" /> Print receipt
                   </button>
                   <button
                     onClick={() => setSelectedReceipt(null)}
@@ -530,7 +503,7 @@ function OrderRecordCard({
             <span className="block text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
               Ship To
             </span>
-            <span className="text-xs sm:text-sm font-medium text-amber-700 dark:text-amber-400 block mt-0.5 truncate hover:underline cursor-pointer">
+            <span className="text-xs sm:text-sm font-medium text-emerald-700 dark:text-emerald-400 block mt-0.5 truncate hover:underline cursor-pointer">
               {order.recipient_name || order.customer_name} ▾
             </span>
           </div>
@@ -542,14 +515,14 @@ function OrderRecordCard({
             <div className="flex items-center sm:justify-end gap-2.5 mt-0.5 text-xs">
               <Link
                 href={`/orders/${order.id}`}
-                className="text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 hover:underline font-medium"
+                className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline font-medium"
               >
                 View order details
               </Link>
               <span className="text-slate-300 dark:text-slate-600">|</span>
               <button
                 onClick={onViewReceipt}
-                className="text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 hover:underline font-medium"
+                className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:underline font-medium"
               >
                 Invoice / Receipt
               </button>
@@ -593,8 +566,8 @@ function OrderRecordCard({
             </div>
           ) : order.order_status === 'preparing' ? (
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
-              <h3 className="text-base sm:text-lg font-bold text-amber-700 dark:text-amber-400">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+              <h3 className="text-base sm:text-lg font-bold text-emerald-700 dark:text-emerald-400">
                 Preparing Artisan Hamper in Workshop
               </h3>
             </div>
@@ -617,10 +590,8 @@ function OrderRecordCard({
           <div className="lg:col-span-8 space-y-4">
             {order.items.map((item, index) => {
               const productName =
-                item.product?.name || item.custom_hamper?.name || 'Artisan Heritage Royal Hamper';
-              const productImage =
-                item.product?.images?.[0] ||
-                (String(item.product?.id) === '12' ? '/images/kawaiora-logo.jpg' : '/images/products/grand-royal.jpg');
+                item.product?.name || item.custom_hamper?.name || 'Gift item';
+              const productImage = item.product?.images?.[0] || '';
 
               return (
                 <div key={item.id || index} className="flex gap-4 items-start pb-4 border-b border-slate-100 dark:border-slate-800 last:border-b-0">
@@ -632,9 +603,7 @@ function OrderRecordCard({
                           src={productImage}
                           alt={productName}
                           className="w-full h-full object-contain"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = '/images/kawaiora-logo.jpg';
-                          }}
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
                         />
                       ) : (
                         <Package className="w-8 h-8 text-slate-400" />
@@ -646,7 +615,7 @@ function OrderRecordCard({
                   <div className="flex-1 min-w-0">
                     <Link
                       href={`/orders/${order.id}`}
-                      className="font-bold text-sm sm:text-base text-slate-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 line-clamp-2 leading-snug"
+                      className="font-bold text-sm sm:text-base text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 line-clamp-2 leading-snug"
                     >
                       {productName}
                     </Link>
@@ -657,7 +626,7 @@ function OrderRecordCard({
                       Qty: <span className="font-bold">{item.quantity}</span> • Price: <span className="font-bold font-mono">{formatCurrency(item.price_at_purchase)}</span>
                     </p>
                     <div className="flex items-center gap-1.5 mt-1.5 text-xs text-emerald-700 dark:text-emerald-400 font-medium">
-                      <ShieldCheck className="w-3.5 h-3.5" /> Return or replacement eligible through 30 days
+                      <ShieldCheck className="w-3.5 h-3.5" /> See our returns policy for item eligibility
                     </div>
 
                     {/* Item Action Buttons */}
@@ -691,7 +660,7 @@ function OrderRecordCard({
               onClick={onViewReceipt}
               className="w-full py-2 px-3 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-md font-medium shadow-sm transition-colors text-center inline-flex items-center justify-center gap-1.5"
             >
-              <FileText className="w-3.5 h-3.5 text-amber-600" /> View Payment Receipt
+              <FileText className="w-3.5 h-3.5 text-emerald-600" /> View Payment Receipt
             </button>
 
             <Link href={`/orders/${order.id}`} className="w-full">

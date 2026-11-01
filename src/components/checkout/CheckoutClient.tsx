@@ -12,7 +12,7 @@ declare global {
 }
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronRight, MapPin, User, Mail, Phone, Truck, Calendar, Clock, CreditCard, Shield, Gift, Sparkles, ArrowLeft, ArrowRight, CheckCircle2, XCircle, Loader2, QrCode, Smartphone, Building2, Banknote } from 'lucide-react';
+import { ChevronRight, MapPin, User, Mail, Phone, Truck, Calendar, Clock, CreditCard, Gift, Sparkles, ArrowLeft, ArrowRight, CheckCircle2, XCircle, Loader2, Smartphone, Building2, Banknote } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -22,6 +22,7 @@ import { Select } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Input';
 import { useCart, CartItem } from '@/hooks/useCart';
 import { useBrand } from '@/hooks/useBrand';
+import { useSiteImages } from '@/context/SiteImagesContext';
 import { Address } from '@/types';
 import toast from 'react-hot-toast';
 
@@ -63,6 +64,7 @@ interface AddressFormData {
 export function CheckoutClient() {
   const router = useRouter();
   const { brand } = useBrand();
+  const { config: siteImages } = useSiteImages();
   const { cart, loading, refreshCart, clearCart } = useCart();
   const [discount, setDiscount] = useState<{ code: string; percent: number } | null>(null);
 
@@ -75,6 +77,7 @@ export function CheckoutClient() {
   const [deliverySlot, setDeliverySlot] = useState('morning');
   const [serviceable, setServiceable] = useState<{ serviceable: boolean; message: string } | null>(null);
   const [checkingServiceability, setCheckingServiceability] = useState(false);
+  const [checkingPincode, setCheckingPincode] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
   const [packagingType, setPackagingType] = useState('standard');
   const [paymentMethod, setPaymentMethod] = useState<'razorpay'>('razorpay');
@@ -87,7 +90,7 @@ export function CheckoutClient() {
     address_line_1: '',
     address_line_2: '',
     city: '',
-    state: 'Maharashtra',
+    state: '',
     pincode: '',
     landmark: '',
     is_default: true,
@@ -208,10 +211,46 @@ export function CheckoutClient() {
     }
   };
 
+  const verifyPincode = async (pincode: string) => {
+    const response = await fetch(`/api/delivery/check?pincode=${encodeURIComponent(pincode)}`);
+    const result = await response.json();
+    if (!response.ok || !result.valid) throw new Error(result.message || 'This PIN code could not be verified.');
+    if (!result.serviceable) throw new Error(result.message || 'Delivery is not available at this PIN code.');
+    return result;
+  };
+
   const handleAddressSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
-    const errors = validateAddressForm(addressForm);
+    const cleanPincode = addressForm.pincode.trim();
+    if (!/^[1-9][0-9]{5}$/.test(cleanPincode)) {
+      setFormErrors({ ...validateAddressForm(addressForm), pincode: 'Enter a valid 6-digit Indian PIN code.' });
+      toast.error('Please enter a valid delivery PIN code.');
+      return false;
+    }
+
+    setCheckingPincode(true);
+    let verifiedAddress = addressForm;
+    try {
+      const postal = await verifyPincode(cleanPincode);
+      verifiedAddress = {
+        ...addressForm,
+        city: postal.zone?.city || addressForm.city,
+        state: postal.zone?.state || addressForm.state,
+      };
+      setAddressForm(verifiedAddress);
+      setServiceable({ serviceable: true, message: postal.message });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'This PIN code could not be verified.';
+      setFormErrors({ ...validateAddressForm(addressForm), pincode: message });
+      setServiceable({ serviceable: false, message });
+      toast.error(message);
+      return false;
+    } finally {
+      setCheckingPincode(false);
+    }
+
+    const errors = validateAddressForm(verifiedAddress);
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       toast.error('Please complete all required customer and delivery details.');
@@ -226,7 +265,7 @@ export function CheckoutClient() {
       const response = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(addressForm),
+        body: JSON.stringify(verifiedAddress),
       });
 
       if (response.ok) {
@@ -240,9 +279,8 @@ export function CheckoutClient() {
         toast.success('Address and customer details verified & saved!');
         return true;
       } else {
-        setShowAddressForm(false);
-        toast.success('Delivery details noted!');
-        return true;
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Could not save this address. Please try again.');
       }
     } catch (error) {
       console.error('Failed to save address:', error);
@@ -284,13 +322,11 @@ export function CheckoutClient() {
 
     setCheckingServiceability(true);
     try {
-      const response = await fetch(`/api/delivery/check?pincode=${address.postal_code}`);
-      if (response.ok) {
-        const data = await response.json();
-        setServiceable({ serviceable: data.serviceable, message: data.message });
-      }
+      const data = await verifyPincode(address.postal_code);
+      setServiceable({ serviceable: true, message: data.message });
     } catch (error) {
-      console.error('Failed to check serviceability:', error);
+      const message = error instanceof Error ? error.message : 'Could not verify delivery for this address.';
+      setServiceable({ serviceable: false, message });
     } finally {
       setCheckingServiceability(false);
     }
@@ -367,28 +403,12 @@ export function CheckoutClient() {
   }, 0);
 
   const discountAmount = discount ? Math.round((subtotal * discount.percent) / 100) : 0;
-  const shipping = (subtotal >= 999 || subtotal <= 10) ? 0 : 99;
+  const freeDeliveryThreshold = Math.max(1, Number(siteImages.store_settings.free_shipping_threshold) || 1999);
+  const shipping = (subtotal >= freeDeliveryThreshold || subtotal <= 10) ? 0 : 99;
   const packagingFee = packagingType === 'premium' ? 99 : packagingType === 'luxury' ? 199 : 0;
   const total = Math.max(0, subtotal - discountAmount + shipping + packagingFee);
 
-  const selectedAddress: Address | undefined = addresses.find(a => a.id === selectedAddressId) || (addresses.length > 0 ? addresses[0] : {
-    id: 'default-addr',
-    user_id: 'guest',
-    type: 'shipping' as const,
-    name: addressForm.full_name || 'Valued Customer',
-    phone: addressForm.phone || '+919876543210',
-    address_line_1: addressForm.address_line_1 || 'Flat 402, Royal Palms, Bandra West',
-    address_line_2: addressForm.address_line_2 || 'Hill Road',
-    landmark: addressForm.landmark || 'Near Bandra Police Station',
-    city: addressForm.city || 'Mumbai',
-    state: addressForm.state || 'Maharashtra',
-    postal_code: addressForm.pincode || '400050',
-    country: 'India',
-    is_default: true,
-    delivery_instructions: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-  });
+  const selectedAddress: Address | undefined = addresses.find(a => a.id === selectedAddressId) || addresses[0];
 
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
@@ -479,14 +499,28 @@ export function CheckoutClient() {
         return;
       }
 
+      try {
+        setCheckingPincode(true);
+        const postal = await verifyPincode(pincode);
+        setServiceable({ serviceable: true, message: postal.message });
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'This PIN code could not be verified.');
+        setStep(1);
+        setShowAddressForm(true);
+        setIsProcessingPayment(false);
+        return;
+      } finally {
+        setCheckingPincode(false);
+      }
+
       const methodLabel =
         chosenPaymentMethod === 'cod'
-          ? 'Cash on Delivery (COD)'
+          ? 'Cash on Delivery'
           : chosenPaymentMethod === 'card'
-          ? 'Razorpay Live (Credit/Debit Card)'
+          ? 'Card'
           : chosenPaymentMethod === 'netbanking'
-          ? 'Razorpay Live (Net Banking)'
-          : 'Razorpay Live (UPI App)';
+          ? 'Net banking'
+          : 'UPI';
 
       // 1. Create order in database
       const orderResponse = await fetch('/api/orders', {
@@ -1351,297 +1385,74 @@ function PaymentSection({
   isProcessing?: boolean;
 }) {
   const [selectedMethod, setSelectedMethod] = useState<'upi' | 'card' | 'netbanking' | 'cod'>('upi');
-  const [selectedUpiApp, setSelectedUpiApp] = useState<'gpay' | 'phonepe' | 'paytm' | 'bhim'>('gpay');
-
-  const PAYMENT_METHODS = [
-    {
-      id: 'upi' as const,
-      name: 'UPI / QR Code',
-      desc: 'Google Pay, PhonePe, Paytm & BHIM',
-      icon: <Smartphone className="w-5 h-5 text-amber-600 dark:text-amber-400" />,
-      badge: 'Zero Fee • Instant',
-    },
-    {
-      id: 'card' as const,
-      name: 'Credit / Debit Cards',
-      desc: 'Visa, MasterCard, RuPay & Amex',
-      icon: <CreditCard className="w-5 h-5 text-blue-600 dark:text-blue-400" />,
-      badge: '256-Bit SSL',
-    },
-    {
-      id: 'netbanking' as const,
-      name: 'Net Banking',
-      desc: 'HDFC, SBI, ICICI, Axis & 50+ Banks',
-      icon: <Building2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />,
-      badge: 'Direct Bank Transfer',
-    },
-    {
-      id: 'cod' as const,
-      name: 'Cash on Delivery',
-      desc: 'Pay cash or UPI at your doorstep',
-      icon: <Banknote className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
-      badge: 'Doorstep Verification',
-    },
+  const paymentMethods = [
+    { id: 'upi' as const, name: 'UPI', detail: 'Pay using a UPI app or QR code', icon: Smartphone },
+    { id: 'card' as const, name: 'Cards', detail: 'Credit or debit card', icon: CreditCard },
+    { id: 'netbanking' as const, name: 'Net banking', detail: 'Pay from your bank account', icon: Building2 },
+    { id: 'cod' as const, name: 'Cash on delivery', detail: 'Pay when your order arrives', icon: Banknote },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* 1. Payment Method Selection (User chooses first) */}
-      <div className="space-y-3">
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-          Select Payment Method
-        </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {PAYMENT_METHODS.map((method) => {
-            const isSelected = selectedMethod === method.id;
+    <div className="space-y-5">
+      <section aria-labelledby="payment-method-heading" className="space-y-3">
+        <div>
+          <h2 id="payment-method-heading" className="text-lg font-bold text-[#123A32] dark:text-white">Choose how to pay</h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Online payments continue in the payment checkout after you confirm your order.</p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {paymentMethods.map(({ id, name, detail, icon: Icon }) => {
+            const isSelected = selectedMethod === id;
             return (
-              <div
-                key={method.id}
-                onClick={() => setSelectedMethod(method.id)}
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setSelectedMethod(id)}
                 className={cn(
-                  'relative flex items-start gap-3 p-4 rounded-xl border-2 transition-all cursor-pointer select-none',
+                  'flex min-h-[76px] items-center gap-3 rounded-2xl border-2 p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2',
                   isSelected
-                    ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 shadow-sm'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900'
+                    ? 'border-[#123A32] bg-[#E7F1EC] text-[#123A32] dark:border-emerald-400 dark:bg-emerald-950/40 dark:text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:border-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
                 )}
               >
-                <div className="mt-0.5 shrink-0">{method.icon}</div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                      {method.name}
-                    </p>
-                    {isSelected && (
-                      <CheckCircle2 className="w-4 h-4 text-amber-500 shrink-0" />
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                    {method.desc}
-                  </p>
-                  <span className="inline-block mt-2 text-[10px] font-semibold tracking-wider uppercase px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    {method.badge}
-                  </span>
-                </div>
-              </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#123A32] shadow-sm dark:bg-slate-800 dark:text-emerald-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold">{name}</span>
+                  <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-300">{detail}</span>
+                </span>
+                <span className={cn('h-4 w-4 shrink-0 rounded-full border-2', isSelected ? 'border-[#123A32] bg-[#123A32] ring-2 ring-white dark:border-emerald-300 dark:bg-emerald-300' : 'border-slate-400')} aria-hidden="true" />
+              </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* 2. Selected Payment Option Only (Active choice expanded) */}
-      <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 space-y-4">
-        {selectedMethod === 'upi' && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <Smartphone className="w-4 h-4 text-amber-600" /> Selected: UPI Payment Apps
-              </span>
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                Instant Verification
-              </span>
-            </div>
-
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              Select your preferred UPI app below. When you click Pay, your app will open directly or generate a secure QR code:
-            </p>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {/* Google Pay */}
-              <button
-                type="button"
-                onClick={() => setSelectedUpiApp('gpay')}
-                className={cn(
-                  'flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all',
-                  selectedUpiApp === 'gpay'
-                    ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-xs ring-1 ring-emerald-500'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
-                )}
-              >
-                <div className="w-6 h-6 rounded-md bg-white flex items-center justify-center shrink-0 shadow-2xs border border-slate-100 p-0.5">
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none">
-                    <path d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" fill="#4285F4"/>
-                    <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.35 24 12 24z" fill="#34A853"/>
-                    <path d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" fill="#FBBC05"/>
-                    <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.35 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" fill="#EA4335"/>
-                  </svg>
-                </div>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">Google Pay</span>
-              </button>
-
-              {/* PhonePe */}
-              <button
-                type="button"
-                onClick={() => setSelectedUpiApp('phonepe')}
-                className={cn(
-                  'flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all',
-                  selectedUpiApp === 'phonepe'
-                    ? 'border-purple-500 bg-purple-50/40 dark:bg-purple-950/20 shadow-xs ring-1 ring-purple-500'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
-                )}
-              >
-                <div className="w-6 h-6 rounded-md bg-[#5F259F] flex items-center justify-center shrink-0 shadow-2xs">
-                  <svg className="w-3.5 h-3.5 text-white fill-current" viewBox="0 0 24 24">
-                    <path d="M19.5 4h-4.8C10.8 4 8 6.5 8 10.7c0 3.5 2 5.6 5.3 6v.2c-1.2.4-2 1.5-2 2.8 0 2 1.6 3.5 3.8 3.5h.4L11.8 29.4c-.4.5-.2 1.3.3 1.6.5.4 1.3.2 1.6-.3l4.8-8h1.6c.7 0 1.3-.5 1.3-1.3s-.5-1.3-1.3-1.3H16.9c-1 0-1.6-.6-1.6-1.5s.7-1.5 1.6-1.5h3.4c3.1 0 4.9-1.5 4.9-4.1 0-3-2-4.5-5.2-4.5h-3.9c-2.1 0-3.5-1-3.5-2.5 0-1.5 1.3-2.5 3.5-2.5h6.2c.7 0 1.3-.5 1.3-1.3S20.2 4 19.5 4z"/>
-                  </svg>
-                </div>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">PhonePe</span>
-              </button>
-
-              {/* Paytm */}
-              <button
-                type="button"
-                onClick={() => setSelectedUpiApp('paytm')}
-                className={cn(
-                  'flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all',
-                  selectedUpiApp === 'paytm'
-                    ? 'border-sky-500 bg-sky-50/40 dark:bg-sky-950/20 shadow-xs ring-1 ring-sky-500'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
-                )}
-              >
-                <div className="h-6 px-1.5 rounded-md bg-[#002970]/10 dark:bg-white flex items-center justify-center shrink-0 shadow-2xs">
-                  <span className="text-[10px] font-black tracking-tighter">
-                    <span className="text-[#002970]">Pay</span>
-                    <span className="text-[#00BAF2]">tm</span>
-                  </span>
-                </div>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">Paytm UPI</span>
-              </button>
-
-              {/* BHIM / QR */}
-              <button
-                type="button"
-                onClick={() => setSelectedUpiApp('bhim')}
-                className={cn(
-                  'flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all',
-                  selectedUpiApp === 'bhim'
-                    ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20 shadow-xs ring-1 ring-amber-500'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
-                )}
-              >
-                <div className="w-6 h-6 rounded-md bg-gradient-to-br from-amber-500 to-emerald-600 flex items-center justify-center shrink-0 shadow-2xs p-0.5 text-white">
-                  <QrCode className="w-4 h-4 text-white" />
-                </div>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">Scan QR / BHIM</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {selectedMethod === 'card' && (
-          <div className="space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <CreditCard className="w-4 h-4 text-blue-600" /> Selected: Credit / Debit Cards
-            </span>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-blue-700">Visa</span>
-              <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-red-600">Mastercard</span>
-              <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-emerald-600">RuPay</span>
-              <span className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-sky-600">American Express</span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              When you click Pay, the certified Razorpay card vault will open to securely capture your card details and process 3D Secure bank OTP authentication.
-            </p>
-          </div>
-        )}
-
-        {selectedMethod === 'netbanking' && (
-          <div className="space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <Building2 className="w-4 h-4 text-purple-600" /> Selected: Net Banking
-            </span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {['HDFC Bank', 'State Bank of India', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra', 'Punjab National Bank'].map((b) => (
-                <div key={b} className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 text-center">
-                  {b}
-                </div>
-              ))}
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Plus 50+ other Indian scheduled banks supported with direct bank authorization.
-            </p>
-          </div>
-        )}
-
-        {selectedMethod === 'cod' && (
-          <div className="space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-              <Banknote className="w-4 h-4" /> Selected: Cash on Delivery
-            </span>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              You can pay via Cash or any UPI QR scan directly to the delivery courier executive upon doorstep package inspection.
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Zero advance payment required. An automated order tracking link and SMS receipt will be issued immediately upon confirmation.
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Price Breakdown */}
-      <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-        <h4 className="font-semibold text-slate-900 dark:text-white mb-3">Order Summary</h4>
-        <div className="space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span className="text-slate-600 dark:text-slate-400">Subtotal</span>
-            <span>{formatCurrency(subtotal)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-slate-600 dark:text-slate-400">Shipping</span>
-            <span>{shipping === 0 ? 'Free' : formatCurrency(shipping)}</span>
-          </div>
-          {packagingFee > 0 && (
-            <div className="flex justify-between">
-              <span className="text-slate-600 dark:text-slate-400">Gift Packaging</span>
-              <span>{formatCurrency(packagingFee)}</span>
-            </div>
-          )}
-          <div className="border-t border-slate-200 dark:border-slate-700 pt-3 flex justify-between text-lg font-bold">
-            <span>Total Payable</span>
-            <span className="text-amber-600 dark:text-amber-400">{formatCurrency(total)}</span>
+      {selectedMethod === 'upi' && (
+        <div className="rounded-2xl border border-emerald-900/20 bg-[#F7F4E9] p-4 dark:border-emerald-800 dark:bg-slate-900">
+          <p className="text-sm font-semibold text-[#123A32] dark:text-emerald-200">UPI apps supported at checkout</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {['Google Pay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => <span key={app} className="rounded-full border border-emerald-900/20 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">{app}</span>)}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Action Buttons: Only clicks trigger the payment modal / app */}
-      <div className="flex gap-3">
-        <Button
-          variant="secondary"
-          onClick={onBack}
-          leftIcon={<ArrowLeft className="w-4 h-4" />}
-          className="flex-1 min-h-[46px]"
-          disabled={isProcessing}
-        >
-          Back
-        </Button>
-        <Button
-          onClick={() => onPlaceOrder(selectedMethod)}
-          className="flex-2 bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 min-h-[46px]"
-          size="lg"
-          disabled={isProcessing}
-          isLoading={isProcessing}
-        >
-          {isProcessing
-            ? 'Processing Secure Order...'
-            : selectedMethod === 'cod'
-            ? `Confirm Order (${formatCurrency(total)} via COD)`
-            : selectedMethod === 'card'
-            ? `Pay ${formatCurrency(total)} via Card`
-            : selectedMethod === 'netbanking'
-            ? `Pay ${formatCurrency(total)} via Net Banking`
-            : `Pay ${formatCurrency(total)} via UPI`}
+      <section aria-labelledby="payment-summary-heading" className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+        <h3 id="payment-summary-heading" className="font-semibold text-slate-900 dark:text-white">Order total</h3>
+        <dl className="mt-3 space-y-2 text-sm">
+          <div className="flex justify-between"><dt className="text-slate-600 dark:text-slate-300">Subtotal</dt><dd>{formatCurrency(subtotal)}</dd></div>
+          <div className="flex justify-between"><dt className="text-slate-600 dark:text-slate-300">Delivery</dt><dd>{shipping === 0 ? 'Free' : formatCurrency(shipping)}</dd></div>
+          {packagingFee > 0 && <div className="flex justify-between"><dt className="text-slate-600 dark:text-slate-300">Gift packaging</dt><dd>{formatCurrency(packagingFee)}</dd></div>}
+          <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-bold dark:border-slate-700"><dt>Total</dt><dd className="text-[#123A32] dark:text-emerald-300">{formatCurrency(total)}</dd></div>
+        </dl>
+      </section>
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button variant="secondary" onClick={onBack} leftIcon={<ArrowLeft className="h-4 w-4" />} className="min-h-[48px] flex-1" disabled={isProcessing}>Back</Button>
+        <Button onClick={() => onPlaceOrder(selectedMethod)} className="min-h-[48px] flex-1 bg-[#123A32] font-bold text-white hover:bg-emerald-900" size="lg" disabled={isProcessing} isLoading={isProcessing}>
+          {isProcessing ? 'Processing order…' : selectedMethod === 'cod' ? `Confirm order · ${formatCurrency(total)}` : `Continue to pay · ${formatCurrency(total)}`}
         </Button>
       </div>
-
-      <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-slate-500 dark:text-slate-400 pt-1">
-        <div className="flex items-center gap-1">
-          <Shield className="w-3.5 h-3.5 text-emerald-500" />
-          <span>256-Bit SSL Encrypted</span>
-        </div>
-        <span>•</span>
-        <span>Razorpay Verified Merchant</span>
-        <span>•</span>
-        <span>Instant Official Receipt</span>
-      </div>
+      <p className="text-center text-xs text-slate-600 dark:text-slate-300">Payment method options are confirmed in checkout before payment.</p>
     </div>
   );
 }

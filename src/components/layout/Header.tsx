@@ -339,7 +339,7 @@ export function Header() {
               className="flex items-center shrink-0 group"
               aria-label={`${brand.brand_short_name || 'Kavayura Hampers'} Home`}
             >
-              <div className="h-12 sm:h-14 px-2.5 sm:px-3 py-1 bg-transparent rounded-xl sm:rounded-2xl flex items-center justify-center transition group-hover:scale-105">
+              <div className="h-12 sm:h-14 px-2.5 sm:px-3 py-1 bg-[#F7F4E9] rounded-xl sm:rounded-2xl flex items-center justify-center transition group-hover:scale-105">
                 <picture>
                   <source media="(max-width: 1023px)" srcSet={siteImages.header.logo_mobile_url || siteImages.header.logo_url} />
                   <img
@@ -720,12 +720,12 @@ export function Header() {
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation"
-            className="fixed inset-y-0 left-0 max-w-xs w-full bg-white dark:bg-slate-950 shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200"
+            className="fixed inset-y-0 left-0 z-10 flex h-[100dvh] w-full max-w-xs flex-col overflow-hidden bg-white shadow-2xl animate-in slide-in-from-left duration-200 dark:bg-slate-950"
           >
             {/* Drawer Header */}
-            <div className="p-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pt-[calc(env(safe-area-inset-top,0px)+1rem)]">
+            <div className="shrink-0 p-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pt-[calc(env(safe-area-inset-top,0px)+1rem)]">
               <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2">
-                <div className="h-10 px-2.5 py-1 bg-transparent rounded-xl flex items-center justify-center">
+                <div className="h-10 px-2.5 py-1 bg-[#F7F4E9] rounded-xl flex items-center justify-center">
                   <img
                     src={siteImages.header.logo_mobile_url || siteImages.header.logo_url || brand.logo_url || '/images/kawaiora-logo.png'}
                     alt={brand.brand_name || 'Kavayura Hampers'}
@@ -743,7 +743,7 @@ export function Header() {
             </div>
 
             {/* Custom Hamper Highlight Banner */}
-            <div className="p-4 bg-gradient-to-r from-amber-500/10 via-rose-500/10 to-amber-500/10 border-b border-amber-500/20">
+            <div className="shrink-0 p-4 bg-gradient-to-r from-emerald-700/10 via-rose-500/10 to-emerald-700/10 border-b border-emerald-500/20">
               <Link
                 href="/customize/new"
                 onClick={() => setMobileMenuOpen(false)}
@@ -765,7 +765,7 @@ export function Header() {
             </div>
 
             {/* Navigation Links */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-1">
+            <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-4 space-y-1">
               {navigationItems.map((item) => {
                 const Icon = item.href.includes('occasion')
                   ? Calendar
@@ -851,7 +851,7 @@ export function Header() {
             </div>
 
             {/* Drawer Footer: User Profile / Auth */}
-            <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+            <div className="shrink-0 p-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
               {user ? (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between px-1">

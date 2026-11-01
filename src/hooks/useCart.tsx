@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from 'react';
+import toast from 'react-hot-toast';
 
 export interface CartItem {
   id: string;
@@ -159,8 +160,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const currentItems = [...cart.items];
       const existingIndex = currentItems.findIndex(
         (item) =>
-          (productId && item.product_id === productId) ||
-          (customHamperId && item.custom_hamper_id === customHamperId)
+          (productId && String(item.product_id) === String(productId)) ||
+          (customHamperId && String(item.custom_hamper_id) === String(customHamperId))
       );
 
       let updatedItems: CartItem[];
@@ -198,23 +199,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
           }),
         });
 
-        if (response.ok) {
-          const data = await response.json();
-          if (data.data?.items?.length) {
-            // Ensure product metadata is preserved
-            const mergedItems = data.data.items.map((srvItem: CartItem) => {
-              if (!srvItem.product && (srvItem.product_id === productId || srvItem.product_id === productDetails?.id)) {
-                return { ...srvItem, product: productDetails };
-              }
-              return srvItem;
-            });
-            const serverTotals = calculateTotals(mergedItems);
-            setCart({ items: mergedItems, ...serverTotals });
-            setLocalCart({ items: mergedItems, ...serverTotals });
-          }
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.data?.items)) {
+          throw new Error(data.error || 'Could not add this item to your cart.');
         }
+        const serverItems = data.data.items.map((item: CartItem) => ({
+          ...item,
+          product: item.product || ([productId, productDetails?.id].some((id) => id != null && String(item.product_id) === String(id)) ? productDetails : undefined),
+        }));
+        const serverTotals = calculateTotals(serverItems);
+        setCart({ items: serverItems, ...serverTotals });
+        setLocalCart({ items: serverItems, ...serverTotals });
       } catch (error) {
         console.error('Failed to sync cart with server:', error);
+        setCart(cart);
+        setLocalCart(cart);
+        toast.error(error instanceof Error ? error.message : 'Could not add this item to your cart.');
       }
     },
     [cart, calculateTotals]
@@ -240,13 +240,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setIsCartDrawerOpen(true);
 
       try {
-        await fetch('/api/cart', {
+        const response = await fetch('/api/cart', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ item_id: itemId, quantity }),
         });
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.data?.items)) throw new Error(data.error || 'Could not update your cart.');
+        const serverTotals = calculateTotals(data.data.items);
+        setCart({ items: data.data.items, ...serverTotals });
+        setLocalCart({ items: data.data.items, ...serverTotals });
       } catch (error) {
         console.error('Failed to update cart:', error);
+        setCart(cart);
+        setLocalCart(cart);
+        toast.error(error instanceof Error ? error.message : 'Could not update your cart.');
       }
     },
     [cart, calculateTotals]
@@ -263,11 +271,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setIsCartDrawerOpen(true);
 
       try {
-        await fetch(`/api/cart?item_id=${itemId}`, {
+        const response = await fetch(`/api/cart?item_id=${encodeURIComponent(itemId)}`, {
           method: 'DELETE',
         });
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.data?.items)) throw new Error(data.error || 'Could not remove this item.');
+        const serverTotals = calculateTotals(data.data.items);
+        setCart({ items: data.data.items, ...serverTotals });
+        setLocalCart({ items: data.data.items, ...serverTotals });
       } catch (error) {
         console.error('Failed to remove from cart:', error);
+        setCart(cart);
+        setLocalCart(cart);
+        toast.error(error instanceof Error ? error.message : 'Could not remove this item.');
       }
     },
     [cart, calculateTotals]
@@ -277,9 +293,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCart({ items: [], total: 0, count: 0 });
     setLocalCart({ items: [], total: 0, count: 0 });
     try {
-      await fetch('/api/cart', { method: 'DELETE' });
-    } catch {}
-  }, []);
+      const response = await fetch('/api/cart', { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not clear your cart.');
+    } catch (error) {
+      console.error('Failed to clear cart:', error);
+      toast.error(error instanceof Error ? error.message : 'Could not clear your cart.');
+      await refreshCart();
+    }
+  }, [refreshCart]);
 
   const isInCart = useCallback(
     (productId: string) => {

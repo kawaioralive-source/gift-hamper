@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, isSupabaseOffline } from '@/lib/supabase/server';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
 import { sanitizeText, sanitizeEmail } from '@/lib/sanitize';
@@ -17,6 +17,18 @@ function generateOrderNumber(): string {
   const day = date.getDate().toString().padStart(2, '0');
   const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
   return `KAW${year}${month}${day}${random}`;
+}
+
+async function ensureSqliteOrderSessionColumn() {
+  const columns = await querySqlite<{ name?: string }>('PRAGMA table_info(orders)');
+  if (columns.some((column) => column.name === 'session_id')) return;
+  const result = await executeSqlite('ALTER TABLE orders ADD COLUMN session_id TEXT');
+  if (!result.success) {
+    const refreshedColumns = await querySqlite<{ name?: string }>('PRAGMA table_info(orders)');
+    if (!refreshedColumns.some((column) => column.name === 'session_id')) {
+      throw new Error('Could not add the guest-order session column');
+    }
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -56,9 +68,11 @@ export async function POST(request: NextRequest) {
     }
 
     const deliveryDateVal = delivery_date || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0];
-    const itemsJson = JSON.stringify(body.items || [{ name: 'Artisan Gift Hamper', quantity: 1, price: total_amount }]);
+    const orderItems = Array.isArray(body.items) ? body.items : [];
+    const itemsJson = JSON.stringify(orderItems);
 
-    // 1. Try Supabase
+    // Use the configured backend as the single source of truth.
+    if (!isSupabaseOffline()) {
     try {
       const supabase = createClient();
       const { data: order, error: orderError } = await supabase
@@ -105,27 +119,38 @@ export async function POST(request: NextRequest) {
           customer_email,
           total_amount,
         });
-        return NextResponse.json(successPayload);
+        const response = NextResponse.json(successPayload);
+        if (!user) response.cookies.set('session_id', sessionId, {
+          httpOnly: true,
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production',
+          maxAge: 60 * 60 * 24 * 30,
+          path: '/',
+        });
+        return response;
       } else if (orderError) {
         console.warn('Supabase order insert error:', orderError.message);
       }
     } catch (err) {
       console.warn('Supabase client error:', err);
     }
+    releaseIdempotency(idempotencyKey);
+    return NextResponse.json({ success: false, error: 'The order could not be saved. Please try again.' }, { status: 500 });
+    }
 
-    // 2. SQLite Fallback
-    const trackingNumber = `TRK-${uuidv4().slice(0, 8).toUpperCase()}`;
-
-    await executeSqlite(
+    // SQLite is used only when explicitly selected for this deployment.
+    await ensureSqliteOrderSessionColumn();
+    const sqliteResult = await executeSqlite(
       `INSERT INTO orders (
-        order_number, user_id, customer_name, customer_email, recipient_name,
+        order_number, user_id, session_id, customer_name, customer_email, recipient_name,
         recipient_address, delivery_date, gift_message, items, total_amount,
-        payment_status, order_status, tracking_number, created_at, delivery_time_slot,
+        payment_status, order_status, created_at, delivery_time_slot,
         payment_method
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)`,
       [
         orderNumber,
-        user ? user.id : '1',
+        user?.id || null,
+        user ? null : sessionId,
         customer_name,
         customer_email,
         recipient_name,
@@ -134,16 +159,17 @@ export async function POST(request: NextRequest) {
         gift_message,
         itemsJson,
         total_amount,
-        payment_method === 'cod' ? 'Pending (Cash on Delivery)' : 'Paid (Razorpay Sandbox)',
+        'Pending',
         'Confirmed',
-        trackingNumber,
         delivery_slot,
         payment_method,
       ]
     );
+    if (!sqliteResult.success) throw new Error('SQLite order save failed');
 
     const sqliteRows = await querySqlite(`SELECT * FROM orders WHERE order_number = ?`, [orderNumber]);
     const createdOrder = sqliteRows[0];
+    if (!createdOrder) throw new Error('Saved SQLite order could not be read back');
 
     const formattedOrder = {
       id: String(createdOrder.id),
@@ -154,7 +180,7 @@ export async function POST(request: NextRequest) {
       recipient_name: createdOrder.recipient_name,
       recipient_address: typeof recipient_address === 'string' && recipient_address.startsWith('{')
         ? JSON.parse(recipient_address)
-        : { address_line_1: recipient_address, city: 'Mumbai', state: 'Maharashtra', postal_code: '400001', country: 'India' },
+        : { address_line_1: recipient_address, city: '', state: '', postal_code: '', country: 'India' },
       delivery_date: createdOrder.delivery_date,
       delivery_slot: createdOrder.delivery_time_slot,
       gift_message: createdOrder.gift_message,
@@ -165,14 +191,13 @@ export async function POST(request: NextRequest) {
       currency: 'INR',
       payment_status: createdOrder.payment_status?.toLowerCase().includes('paid') ? 'paid' : 'pending',
       order_status: 'confirmed',
-      tracking_number: createdOrder.tracking_number,
-      tracking_url: `https://track.kawaiora.com/${createdOrder.tracking_number}`,
+      tracking_number: createdOrder.tracking_number || null,
+      tracking_url: null,
       created_at: createdOrder.created_at || new Date().toISOString(),
-      items: Array.isArray(body.items) && body.items.length > 0
-        ? body.items.map((it: any, idx: number) => ({
+      items: orderItems.map((it: any, idx: number) => ({
             id: it.id || `item-${idx + 1}`,
             quantity: it.quantity || 1,
-            price_at_purchase: it.price ?? it.total_price ?? (total_amount / (body.items.length || 1)),
+            price_at_purchase: it.price_at_purchase ?? it.price ?? it.total_price ?? (total_amount / (orderItems.length || 1)),
             total_price: (it.price ?? it.total_price ?? 0) * (it.quantity || 1),
             product: it.product || {
               id: it.product_id || String(idx + 1),
@@ -180,22 +205,7 @@ export async function POST(request: NextRequest) {
               price: it.price ?? it.total_price ?? 0,
             },
             custom_hamper: it.custom_hamper,
-          }))
-        : [
-            {
-              id: 'item-1',
-              quantity: 1,
-              price_at_purchase: total_amount,
-              total_price: total_amount,
-              product: {
-                id: '1',
-                name: 'Artisan Gift Hamper',
-                slug: 'artisan-gift-hamper',
-                images: ['https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80'],
-                price: total_amount,
-              },
-            },
-          ],
+          })),
     };
 
     const successPayload = {
@@ -209,7 +219,15 @@ export async function POST(request: NextRequest) {
       customer_email,
       total_amount,
     });
-    return NextResponse.json(successPayload);
+    const response = NextResponse.json(successPayload);
+    if (!user) response.cookies.set('session_id', sessionId, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 60 * 60 * 24 * 30,
+      path: '/',
+    });
+    return response;
   } catch (error) {
     console.error('Create order API error:', error);
     return NextResponse.json(
@@ -222,41 +240,30 @@ export async function POST(request: NextRequest) {
 // Helper to load products for enriching order items
 async function getProductsMap(): Promise<Map<string, any>> {
   const map = new Map<string, any>();
-  try {
+  if (isSupabaseOffline()) {
+    const sqliteProds = await querySqlite(`SELECT id, name, price, images FROM products`);
+    for (const product of sqliteProds || []) {
+      let images: string[] = [];
+      try { images = typeof product.images === 'string' ? JSON.parse(product.images) : (product.images || []); } catch {}
+      map.set(String(product.id), { ...product, slug: product.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-'), images: Array.isArray(images) ? images : [] });
+    }
+    return map;
+  }
+
+  {
     const supabase = createClient();
-    const { data: prods } = await supabase.from('products').select('id, name, slug, price, images');
+    const { data: prods, error } = await supabase.from('products').select('id, name, slug, price, images');
+    if (error) throw error;
     if (prods) {
       for (const p of prods) {
         let imgs: string[] = [];
         try {
           imgs = typeof p.images === 'string' ? JSON.parse(p.images) : (p.images || []);
         } catch {}
-        if (!Array.isArray(imgs) || imgs.length === 0) {
-          imgs = ['/images/products/grand-royal.jpg'];
-        }
         map.set(String(p.id), { ...p, images: imgs });
       }
     }
-  } catch {}
-
-  // SQLite fallback
-  try {
-    const sqliteProds = await querySqlite(`SELECT id, name, price, images FROM products`);
-    if (sqliteProds) {
-      for (const p of sqliteProds) {
-        if (!map.has(String(p.id))) {
-          let imgs: string[] = [];
-          try {
-            imgs = typeof p.images === 'string' ? JSON.parse(p.images) : (p.images || []);
-          } catch {}
-          if (!Array.isArray(imgs) || imgs.length === 0) {
-            imgs = ['/images/products/grand-royal.jpg'];
-          }
-          map.set(String(p.id), { ...p, slug: p.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-'), images: imgs });
-        }
-      }
-    }
-  } catch {}
+  }
 
   return map;
 }
@@ -264,12 +271,12 @@ async function getProductsMap(): Promise<Map<string, any>> {
 function formatOrderRecord(o: any, productsMap: Map<string, any>) {
   // Parse address
   let addr = {
-    address_line_1: '402 High Street, Bandra West',
+    address_line_1: '',
     address_line_2: '',
     landmark: '',
-    city: 'Mumbai',
-    state: 'Maharashtra',
-    postal_code: '400050',
+    city: '',
+    state: '',
+    postal_code: '',
     country: 'India',
   };
   try {
@@ -296,30 +303,17 @@ function formatOrderRecord(o: any, productsMap: Map<string, any>) {
 
   const rawAmount = Number(o.total_amount) || 0;
 
-  const normalizedItems = (rawItems && rawItems.length > 0 ? rawItems : [
-    {
-      name: 'Artisan Heritage Royal Hamper (Updated Luxury Edition)',
-      quantity: 1,
-      price: rawAmount || 1,
-      product_id: '12',
-    }
-  ]).map((it: any, idx: number) => {
+  const normalizedItems = (rawItems || []).map((it: any, idx: number) => {
     const pId = String(it.product_id || it.product?.id || it.id || '');
-    const matched = productsMap.get(pId) || (pId === '12' ? {
-      id: '12',
-      name: 'Artisan Heritage Royal Hamper (Updated Luxury Edition)',
-      price: it.price || 1,
-      images: ['/images/kawaiora-logo.jpg'],
-    } : null);
+    const matched = productsMap.get(pId) || null;
 
     const itemName = (it.name && it.name !== 'Custom Hamper')
       ? it.name
-      : (matched?.name || it.custom_hamper?.name || (pId === '12' ? 'Artisan Heritage Royal Hamper (Updated Luxury Edition)' : 'Artisan Gift Hamper'));
+      : (it.product?.name || matched?.name || it.custom_hamper?.name || 'Gift item');
 
-    const itemPrice = Number(it.price || it.price_at_purchase || matched?.price || (rawAmount / (rawItems.length || 1)));
+    const itemPrice = Number(it.price_at_purchase ?? it.price ?? matched?.price ?? 0);
     const itemQty = Number(it.quantity || it.qty || 1);
 
-    const defaultImg = pId === '12' ? '/images/kawaiora-logo.jpg' : '/images/products/grand-royal.jpg';
     let itemImgs: string[] = [];
     if (Array.isArray(it.product?.images) && it.product.images.length > 0) {
       itemImgs = it.product.images;
@@ -327,8 +321,6 @@ function formatOrderRecord(o: any, productsMap: Map<string, any>) {
       itemImgs = matched.images;
     } else if (it.image) {
       itemImgs = [it.image];
-    } else {
-      itemImgs = [defaultImg];
     }
 
     return {
@@ -339,7 +331,7 @@ function formatOrderRecord(o: any, productsMap: Map<string, any>) {
       product: {
         id: pId || String(idx + 1),
         name: itemName,
-        slug: matched?.slug || (itemName.toLowerCase().replace(/[^a-z0-9]+/g, '-')),
+        slug: matched?.slug || it.product?.slug || '',
         images: itemImgs,
         price: itemPrice,
       },
@@ -357,35 +349,33 @@ function formatOrderRecord(o: any, productsMap: Map<string, any>) {
     }
   } catch {}
 
-  const isPaid = (o.payment_status && String(o.payment_status).toLowerCase().includes('paid')) ||
-    (o.payment_id && String(o.payment_id).startsWith('pay_'));
+  const paymentStatus = String(paymentDetails?.status || o.payment_status || 'pending').toLowerCase();
+  const isPaid = paymentStatus === 'paid' || paymentStatus === 'captured';
+  const actualPaymentId = o.payment_id || paymentDetails?.id || null;
 
-  const receipt = isPaid ? {
-    receipt_id: `REC-${(o.payment_id || o.order_number || String(o.id)).slice(-8).toUpperCase()}`,
+  const receipt = isPaid && actualPaymentId ? {
+    receipt_id: `REC-${String(actualPaymentId).slice(-8).toUpperCase()}`,
     order_id: String(o.id),
     order_number: o.order_number,
-    payment_id: o.payment_id || paymentDetails?.id || `pay_${o.order_number}`,
+    payment_id: actualPaymentId,
     razorpay_order_id: paymentDetails?.order_id || null,
-    gateway: 'Razorpay Live Payment Gateway (India)',
+    gateway: 'Razorpay',
     amount: rawAmount,
     currency: 'INR',
-    status: 'captured',
-    payment_method: o.payment_method || (paymentDetails?.method === 'upi' ? 'UPI' : 'Razorpay Live'),
+    status: paymentStatus,
+    payment_method: o.payment_method || paymentDetails?.method || 'Not recorded',
     upi: {
-      vpa: paymentDetails?.vpa || (o.payment_id ? '6387848961@ybl' : null),
+      vpa: paymentDetails?.vpa || null,
       rrn: paymentDetails?.acquirer_data?.rrn || null,
       upi_transaction_id: paymentDetails?.acquirer_data?.upi_transaction_id || null,
     },
     customer: {
       name: o.customer_name || o.recipient_name || 'Valued Customer',
-      email: o.customer_email || 'customer@kawaiora.com',
-      contact: o.customer_phone || o.recipient_phone || '+919876543210',
+      email: o.customer_email || null,
+      contact: o.customer_phone || o.recipient_phone || null,
     },
     merchant: {
       name: 'KawaiOra Artisan Hampers',
-      support_email: 'support@kawaiora.com',
-      website: 'https://kawaiora.com',
-      verified_by: 'Razorpay Certified Live Merchant',
     },
     paid_at: o.confirmed_at || o.created_at || new Date().toISOString(),
   } : null;
@@ -404,24 +394,24 @@ function formatOrderRecord(o: any, productsMap: Map<string, any>) {
     packaging_amount: Number(o.packaging_amount) || 0,
     customization_amount: Number(o.cod_fee) || 0,
     currency: 'INR',
-    payment_status: isPaid ? 'paid' : (o.payment_status || 'pending'),
-    payment_method: o.payment_method || (isPaid ? 'Razorpay Live (UPI/Cards)' : 'Pending'),
+    payment_status: isPaid ? 'paid' : paymentStatus,
+    payment_method: o.payment_method || paymentDetails?.method || null,
     payment_id: o.payment_id || null,
     payment_details: paymentDetails,
     receipt,
     order_status: (o.order_status ? o.order_status.toLowerCase() : 'confirmed'),
     customer_name: o.customer_name || 'Valued Customer',
-    customer_email: o.customer_email || 'customer@kawaiora.com',
-    customer_phone: o.customer_phone || '+919876543210',
+    customer_email: o.customer_email || '',
+    customer_phone: o.customer_phone || '',
     recipient_name: o.recipient_name || o.customer_name || 'Valued Customer',
-    recipient_phone: o.recipient_phone || o.customer_phone || '+919876543210',
+    recipient_phone: o.recipient_phone || o.customer_phone || '',
     recipient_address: addr,
     delivery_date: o.delivery_date || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
     delivery_slot: o.delivery_time_slot || o.delivery_slot || 'morning',
     gift_message: o.gift_message || null,
     packaging_type: o.packaging_type || 'standard',
-    tracking_number: o.tracking_number || `TRK-${o.order_number?.slice(-8) || '00000000'}`,
-    tracking_url: `https://track.kawaiora.com/${o.tracking_number || o.order_number}`,
+    tracking_number: o.tracking_number || null,
+    tracking_url: o.tracking_url || null,
     notes: o.notes || null,
     items: normalizedItems,
   };
@@ -432,108 +422,87 @@ export async function GET(request: NextRequest) {
     const user = await getSessionUser();
     const { searchParams } = new URL(request.url);
     const orderId = searchParams.get('id');
-    const emailParam = searchParams.get('email');
+    const sessionId = cookies().get('session_id')?.value;
     const productsMap = await getProductsMap();
 
-    // 1. Specific Order Request
     if (orderId) {
       let rawOrder: any = null;
-
-      // Try Supabase directly on orders table (WITHOUT non-existent order_items table)
-      try {
-        const supabase = createClient();
-        const numId = Number(orderId);
-        let query = supabase.from('orders').select('*');
-        if (!isNaN(numId)) {
-          query = query.or(`id.eq.${numId},order_number.eq.${orderId}`);
-        } else {
-          query = query.eq('order_number', orderId);
-        }
-        const { data, error } = await query.limit(1);
-        if (!error && data && data.length > 0) {
-          rawOrder = data[0];
-        }
-      } catch (sbErr) {
-        console.warn('Supabase get order error:', sbErr);
-      }
-
-      // SQLite Fallback for single order
-      if (!rawOrder) {
-        try {
-          const sqliteOrders = await querySqlite(
-            `SELECT * FROM orders WHERE id = ? OR order_number = ?`,
-            [orderId, orderId]
-          );
-          if (sqliteOrders && sqliteOrders.length > 0) {
-            rawOrder = sqliteOrders[0];
-          }
-        } catch {}
-      }
-
-      if (rawOrder) {
-        const formatted = formatOrderRecord(rawOrder, productsMap);
-        return NextResponse.json({
-          success: true,
-          data: formatted,
-        });
-      }
-
-      return NextResponse.json(
-        { success: false, error: 'Order not found' },
-        { status: 404 }
-      );
-    }
-
-    // 2. List Orders Request
-    let rawOrders: any[] = [];
-
-    // Query Supabase directly on orders table (WITHOUT non-existent order_items table)
-    try {
-      const supabase = createClient();
-      let query = supabase.from('orders').select('*').order('created_at', { ascending: false });
-
-      const cookieStore = cookies();
-      const sessionId = cookieStore.get('session_id')?.value;
-
-      if (user) {
-        query = query.or(`user_id.eq.${user.id},customer_email.eq.${user.email}`);
-      } else if (emailParam) {
-        query = query.eq('customer_email', emailParam);
-      } else if (sessionId) {
-        query = query.or(`session_id.eq.${sessionId},customer_email.neq.empty`);
+      if (isSupabaseOffline()) {
+        const sqliteOrders = await querySqlite(
+          `SELECT * FROM orders WHERE id = ? OR order_number = ? LIMIT 1`,
+          [orderId, orderId]
+        );
+        rawOrder = sqliteOrders[0] || null;
       } else {
-        query = query.limit(50);
+        const supabase = createClient();
+        const isNumericId = /^\d+$/.test(orderId);
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*')
+          .eq(isNumericId ? 'id' : 'order_number', isNumericId ? Number(orderId) : orderId)
+          .limit(1);
+        if (error) throw error;
+        rawOrder = data?.[0] || null;
       }
 
-      const { data, error } = await query;
-      if (!error && data) {
-        rawOrders = data;
+      if (!rawOrder) return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
+      const ownsOrder = user
+        ? user.role === 'admin' || String(rawOrder.user_id || '') === String(user.id) || Boolean(user.email && String(rawOrder.customer_email || '').toLowerCase() === user.email.toLowerCase())
+        : Boolean(sessionId && rawOrder.session_id && String(rawOrder.session_id) === sessionId);
+      if (!ownsOrder) return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
+
+      return NextResponse.json({ success: true, data: formatOrderRecord(rawOrder, productsMap) });
+    }
+
+    let rawOrders: any[] = [];
+    if (isSupabaseOffline()) {
+      if (user?.role === 'admin') {
+        rawOrders = await querySqlite(`SELECT * FROM orders ORDER BY created_at DESC LIMIT 100`);
+      } else if (user) {
+        rawOrders = await querySqlite(
+          `SELECT * FROM orders WHERE user_id = ? OR LOWER(customer_email) = LOWER(?) ORDER BY created_at DESC LIMIT 100`,
+          [user.id, user.email || '']
+        );
+      } else if (sessionId) {
+        await ensureSqliteOrderSessionColumn();
+        rawOrders = await querySqlite(
+          `SELECT * FROM orders WHERE session_id = ? ORDER BY created_at DESC LIMIT 100`,
+          [sessionId]
+        );
       }
-    } catch (sbErr) {
-      console.warn('Supabase list orders error:', sbErr);
+    } else {
+      const supabase = createClient();
+      if (user?.role === 'admin') {
+        const { data, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(100);
+        if (error) throw error;
+        rawOrders = data || [];
+      } else if (user) {
+        const userQuery = supabase.from('orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(100);
+        const emailQuery = user.email
+          ? supabase.from('orders').select('*').eq('customer_email', user.email).order('created_at', { ascending: false }).limit(100)
+          : Promise.resolve({ data: [], error: null });
+        const [byUser, byEmail] = await Promise.all([userQuery, emailQuery]);
+        if (byUser.error) throw byUser.error;
+        if (byEmail.error) throw byEmail.error;
+        rawOrders = Array.from(new Map([...(byUser.data || []), ...(byEmail.data || [])].map((order: any) => [String(order.id), order])).values());
+      } else if (sessionId) {
+        const { data, error } = await supabase
+          .from('orders')
+          .select('*')
+          .eq('session_id', sessionId)
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (error) throw error;
+        rawOrders = data || [];
+      }
     }
-
-    // SQLite Fallback for listing (local dev only)
-    if (rawOrders.length === 0 && process.env.USE_SQLITE === 'true') {
-      try {
-        const sqliteOrders = await querySqlite(`SELECT * FROM orders ORDER BY id DESC LIMIT 50`);
-        if (sqliteOrders && sqliteOrders.length > 0) {
-          rawOrders = sqliteOrders;
-        }
-      } catch {}
-    }
-
-    const formattedOrders = rawOrders.map(o => formatOrderRecord(o, productsMap));
 
     return NextResponse.json({
       success: true,
-      data: formattedOrders,
+      data: rawOrders.map((order) => formatOrderRecord(order, productsMap)),
     });
   } catch (error) {
     console.error('Get orders API error:', error);
-    return NextResponse.json(
-      { success: false, error: 'Failed to retrieve orders' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: 'Failed to retrieve orders' }, { status: 500 });
   }
 }
