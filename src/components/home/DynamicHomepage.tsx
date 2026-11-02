@@ -24,8 +24,8 @@ interface DynamicHomepageProps {
 }
 
 const DEFAULT_ORDER = [
-  'story_highlights',
   'hero',
+  'story_highlights',
   'trust_bar',
   'moods',
   'occasions',
@@ -75,7 +75,7 @@ export function DynamicHomepage({ initialConfig }: DynamicHomepageProps) {
       }
     }
     loadLayout();
-  }, [siteImagesLoading, siteImages.halloween_banner.active, siteImages.halloween_banner.banner_text]);
+  }, [siteImagesLoading]);
 
   const renderSection = (key: string) => {
     if (sectionsVisibility[key] === false) return null;

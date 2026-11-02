@@ -158,13 +158,13 @@ export function AdminImageManagerClient() {
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-500/40 text-orange-300 text-xs font-bold mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Master Image CMS & Halloween Theme Controls</span>
+            <span>Master Image CMS & Seasonal Theme Controls</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Website Image & Theme Manager
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl">
-            Admin has 100% control to inspect and replace any image across KawaiOra: Brand Logos, Halloween Hero Slides, Circular Product Story highlights, Mood tiles, and Product Photos.
+            Admin can inspect and replace every storefront image: Brand Logos, Hero Slides, Circular Product Story highlights, Mood tiles, and Product Photos.
           </p>
         </div>
 
@@ -204,7 +204,7 @@ export function AdminImageManagerClient() {
         {[
           { id: 'all', label: 'All Images' },
           { id: 'header', label: 'Header & Brand' },
-          { id: 'halloween', label: '🎃 Halloween & Hero Slides' },
+          { id: 'halloween', label: '🪔 Seasonal Theme & Hero Slides' },
           { id: 'circular', label: '⭕ Circular Products Bar' },
           { id: 'moods', label: '✨ Shop by Mood' },
           { id: 'banners', label: '🎁 Feature Banners' },
@@ -398,14 +398,14 @@ export function AdminImageManagerClient() {
         </Card>
       )}
 
-      {/* 2. 🎃 Halloween Theme & Hero Slides */}
+      {/* 2. Seasonal Theme & Hero Slides */}
       {(activeTab === 'all' || activeTab === 'halloween') && (
         <Card className="p-6 border-orange-500/30 shadow-glow-halloween/20">
           <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>🎃 Halloween Theme & Hero Carousel Slides</span>
-                <Badge variant="rose" className="text-[10px]">Spooky Special</Badge>
+                <span>🪔 Seasonal Theme & Hero Carousel Slides</span>
+                <Badge variant="rose" className="text-[10px]">Diwali Collection</Badge>
               </h2>
               <p className="text-xs text-slate-500">Configure top promotional banner and all 4 hero showcase slides</p>
             </div>

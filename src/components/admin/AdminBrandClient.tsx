@@ -592,7 +592,7 @@ export function AdminBrandClient() {
               >
                 {/* Announcement bar simulation */}
                 <div className="bg-gradient-to-r from-rose-950 via-crimson-900 to-rose-950 text-white text-[10px] py-1.5 px-3 text-center truncate">
-                  {form.announcement_text || '🌿 Nationwide Express Delivery & Handcrafted Luxury Gifts'}
+                  {form.announcement_text || '🪔 A SEASON OF LOVE & LIGHT✨ | Spread Love, Share the Sparkle💫'}
                 </div>
 
                 {/* Header Navbar simulation */}

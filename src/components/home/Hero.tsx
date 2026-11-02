@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Sparkles, Truck, Ribbon, Shield, WandSparkles, Gift, ChevronLeft, ChevronRight, Star, ShoppingBag } from 'lucide-react';
+import { ArrowRight, Sparkles, WandSparkles, Gift, ChevronLeft, ChevronRight, Star, ShoppingBag } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { cn, formatCurrency } from '@/lib/utils';
@@ -24,69 +24,69 @@ interface HeroSlide {
   productId?: string;
 }
 
-const DEFAULT_HALLOWEEN_SLIDES: HeroSlide[] = [
+const DEFAULT_DIWALI_SLIDES: HeroSlide[] = [
   {
     id: '1',
-    title: '🎃 The Midnight Masquerade Crate',
-    category: 'Halloween Special',
-    tag: '🎃 Limited Edition',
+    title: '🪔 Festival of Lights Hamper',
+    category: 'Diwali Collection',
+    tag: '✨ Season Favourite',
     price: 14999,
     originalPrice: 17999,
     rating: 4.9,
     slug: 'grand-royal-celebration',
     image: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=1000&q=80',
-    description: 'French sparkling wine, Belgian dark chocolate skulls, salted caramels, and scented gothic candle.',
+    description: 'A joyful assortment of gourmet treats, thoughtful surprises, and keepsakes wrapped for the season.',
   },
   {
     id: '2',
-    title: '🍫 Belgian Witch Truffles & Wine Opulence',
-    category: 'Haunted Luxe',
-    tag: '🦇 Trending',
+    title: '✨ Love & Light Celebration Box',
+    category: 'Festive Gifts',
+    tag: '🎀 Thoughtfully Curated',
     price: 11950,
     originalPrice: 13500,
     rating: 4.8,
     slug: 'artisanal-chocolate-wine',
     image: 'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=1000&q=80',
-    description: 'Aged Pinot Noir, handcrafted artisanal dark chocolate pralines, spiced roasted pecans, and silk ribbons.',
+    description: 'Delightful treats and little touches of luxury, finished with a festive ribbon.',
   },
   {
     id: '3',
-    title: '🕯️ Gothic Twilight Executive Hamper',
-    category: 'Gothic Royale',
+    title: '🎁 Golden Glow Keepsake Hamper',
+    category: 'Signature Gifts',
     tag: 'VIP Choice',
     price: 18900,
     originalPrice: 21000,
     rating: 5.0,
     slug: 'executive-corporate-crate',
     image: 'https://images.unsplash.com/photo-1513885535751-8b9238bd48?auto=format&fit=crop&w=1000&q=80',
-    description: 'Single malt whiskey, roasted macadamia nuts, black leather bound journal, and obsidian pen set.',
+    description: 'A polished gifting collection for colleagues, clients, and special celebrations.',
   },
   {
     id: '4',
-    title: '🍂 Autumn Harvest & Spooky Treats Box',
-    category: 'Autumn Delight',
-    tag: '🍁 Spooky Treats',
+    title: '🍬 Sweet Diwali Celebration Box',
+    category: 'Festive Collection',
+    tag: '🪔 Season of Sparkle',
     price: 8499,
     originalPrice: 9999,
     rating: 4.8,
     slug: 'sweet-birthday-basket',
     image: 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=1000&q=80',
-    description: 'Organic spiced wildflower honey, cinnamon cookies, artisan clay lanterns, and glazed pistachios.',
+    description: 'A delicious mix of sweets and gourmet favourites to share with the people you love.',
   },
 ];
 
 export function Hero() {
-  const [slides, setSlides] = useState(DEFAULT_HALLOWEEN_SLIDES);
+  const [slides, setSlides] = useState(DEFAULT_DIWALI_SLIDES);
   const [currentSlide, setCurrentSlide] = useState(0);
   const { addToCart } = useCart();
   const { config: siteImages, loading: siteImagesLoading } = useSiteImages();
   const [heroConfig, setHeroConfig] = useState({
-    headline: '🎃 Hauntingly Exquisite\nArtisan Hampers',
-    subheadline: 'Bewitch your loved ones, colleagues, and soulmates with limited-edition Belgian chocolates, pumpkin spice luxuries, and enchanted handmade keepsakes delivered across India.',
-    badgeText: '🦇 Halloween Limited Edition Gifting',
-    primaryButtonText: 'Explore Halloween Hampers',
+    headline: '🪔 A SEASON OF LOVE & LIGHT✨\nSpread Love, Share the Sparkle💫',
+    subheadline: 'Make this Diwali extra special with our lovingly curated hampers🎀, filled with delightful treats, thoughtful surprises and little touches of luxury.\n\nBecause every gift deserves to feel as special as the person receiving it. ❤️',
+    badgeText: '🪔 Diwali Gift Collection',
+    primaryButtonText: 'Explore Diwali Hampers',
     primaryButtonLink: '/shop',
-    secondaryButtonText: 'Craft Spooky Hamper',
+    secondaryButtonText: 'Create a Custom Hamper',
     secondaryButtonLink: '/customize/new',
   });
 
@@ -100,7 +100,6 @@ export function Hero() {
           fetch('/api/products?limit=50'),
         ]);
 
-        const halloweenThemeActive = siteImages.halloween_banner.active;
         const savedHeroSlides = siteImages.hero_slides;
 
         if (productsRes.ok) {
@@ -126,13 +125,15 @@ export function Hero() {
                   id: String(product.id),
                   productId: String(product.id),
                   title: product.name,
-                  category: 'Halloween Special',
-                  tag: savedSlide?.tag || (index === 0 ? '🎃 Featured' : 'Curated Gift'),
+                  category: 'Festive Gift',
+                  tag: savedSlide?.tag && !/halloween|spooky|witch|gothic|haunt|pumpkin/i.test(savedSlide.tag)
+                    ? savedSlide.tag
+                    : index === 0 ? '🪔 Diwali Pick' : 'Curated Gift',
                   price: Number(product.price) || 0,
                   originalPrice: Number(product.compare_at_price) || 0,
                   rating: Number(product.rating) || 4.9,
                   slug: product.slug,
-                  image: product.images?.[0] || product.image || DEFAULT_HALLOWEEN_SLIDES[index % DEFAULT_HALLOWEEN_SLIDES.length].image,
+                  image: product.images?.[0] || product.image || DEFAULT_DIWALI_SLIDES[index % DEFAULT_DIWALI_SLIDES.length].image,
                   description: product.short_description || product.description || '',
                 };
               });
@@ -141,19 +142,25 @@ export function Hero() {
           }
         }
 
-        // The Halloween design owns the hero copy while it is enabled. The
-        // homepage editor should only replace it after that theme is turned off.
-        if (!halloweenThemeActive && homeRes.ok) {
+        if (homeRes.ok) {
           const json = await homeRes.json();
           if (json.success && json.data) {
+            const savedHeroCopy = [
+              json.data.hero_headline,
+              json.data.hero_subheadline,
+              json.data.hero_badge_text,
+              json.data.hero_primary_button_text,
+              json.data.hero_secondary_button_text,
+            ].filter(Boolean).join(' ');
+            const isOldHalloweenCopy = /halloween|spooky|witch|gothic|haunt|pumpkin/i.test(savedHeroCopy);
             setHeroConfig((prev) => ({
               ...prev,
-              headline: json.data.hero_headline || prev.headline,
-              subheadline: json.data.hero_subheadline || prev.subheadline,
-              badgeText: json.data.hero_badge_text || prev.badgeText,
-              primaryButtonText: json.data.hero_primary_button_text || prev.primaryButtonText,
+              headline: !isOldHalloweenCopy && json.data.hero_headline ? json.data.hero_headline : prev.headline,
+              subheadline: !isOldHalloweenCopy && json.data.hero_subheadline ? json.data.hero_subheadline : prev.subheadline,
+              badgeText: !isOldHalloweenCopy && json.data.hero_badge_text ? json.data.hero_badge_text : prev.badgeText,
+              primaryButtonText: !isOldHalloweenCopy && json.data.hero_primary_button_text ? json.data.hero_primary_button_text : prev.primaryButtonText,
               primaryButtonLink: json.data.hero_primary_button_link || prev.primaryButtonLink,
-              secondaryButtonText: json.data.hero_secondary_button_text || prev.secondaryButtonText,
+              secondaryButtonText: !isOldHalloweenCopy && json.data.hero_secondary_button_text ? json.data.hero_secondary_button_text : prev.secondaryButtonText,
               secondaryButtonLink: json.data.hero_secondary_button_link || prev.secondaryButtonLink,
             }));
           }
@@ -161,9 +168,9 @@ export function Hero() {
       } catch {}
     }
     loadConfig();
-  }, [siteImagesLoading, siteImages.halloween_banner.active, siteImages.hero_slides]);
+  }, [siteImagesLoading, siteImages.hero_slides]);
 
-  const active = slides[currentSlide] || DEFAULT_HALLOWEEN_SLIDES[0];
+  const active = slides[currentSlide] || DEFAULT_DIWALI_SLIDES[0];
 
   const handlePrev = () => {
     setCurrentSlide((prev) => (prev - 1 + slides.length) % slides.length);
@@ -207,7 +214,7 @@ export function Hero() {
               {heroConfig.headline}
             </h1>
 
-            <p className="text-lg text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-lg text-slate-700 dark:text-slate-300 max-w-2xl leading-relaxed whitespace-pre-line">
               {heroConfig.subheadline}
             </p>
 
@@ -224,21 +231,6 @@ export function Hero() {
               </Link>
             </div>
 
-            {/* Trust Badges */}
-            <div className="grid grid-cols-3 gap-6 pt-6 border-t border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <Truck className="w-5 h-5 text-amber-500 flex-shrink-0" />
-                <span className="text-sm text-slate-600 dark:text-slate-400">Express Delivery</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Ribbon className="w-5 h-5 text-amber-500 flex-shrink-0" />
-                <span className="text-sm text-slate-600 dark:text-slate-400">Satin Ribbon Wrapped</span>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <Shield className="w-5 h-5 text-amber-500 flex-shrink-0" />
-                <span className="text-sm text-slate-600 dark:text-slate-400">Secure Payments</span>
-              </div>
-            </div>
           </div>
 
           {/* Right: Interactive Showcase Slider */}

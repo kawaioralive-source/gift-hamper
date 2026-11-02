@@ -62,7 +62,7 @@ export function MobileBottomNav() {
             <WandSparkles className="w-6 h-6 text-white" />
           </div>
           <span className="text-[10px] font-extrabold text-orange-400 mt-0.5">
-            🎃 Curate
+            🪄 Curate
           </span>
         </Link>
 

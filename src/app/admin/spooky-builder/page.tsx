@@ -3,7 +3,7 @@ import { AdminSpookyBuilderClient } from '@/components/admin/AdminSpookyBuilderC
 import { AdminLayout } from '@/components/admin/AdminLayout';
 
 export const metadata: Metadata = {
-  title: '🎃 Spooky Builder Products | Admin Dashboard',
+  title: 'Hamper Builder Items | Admin Dashboard',
   description: 'Manage boxes, treats, beverages, keepsakes, cards, and packaging in the custom hamper builder.',
 };
 

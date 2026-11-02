@@ -138,7 +138,7 @@ export function FaqSection() {
           </div>
           <div className="flex items-center gap-3 shrink-0">
             <a
-              href={`https://wa.me/919999999999?text=${encodeURIComponent('Hi MyKavayora, I have a question regarding an order or custom hamper.')}`}
+              href={`https://wa.me/919893550915?text=${encodeURIComponent('Hi Kavayura Hampers, I have a question regarding an order or custom hamper.')}`}
               target="_blank"
               rel="noreferrer"
             >

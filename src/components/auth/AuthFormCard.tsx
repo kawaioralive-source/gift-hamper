@@ -9,17 +9,9 @@ import {
   Mail,
   Lock,
   User,
-  Phone,
-  Gift,
-  Star,
-  Truck,
-  ShieldCheck,
-  CheckCircle2,
-  Sparkles,
   ArrowRight,
 } from 'lucide-react';
 import { useBrand } from '@/hooks/useBrand';
-import { Button } from '@/components/ui/Button';
 import toast from 'react-hot-toast';
 
 interface AuthFormCardProps {
@@ -33,16 +25,11 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
   const { brand } = useBrand();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
-  const [loginMethod, setLoginMethod] = useState<'email' | 'phone'>('email');
 
   // Form Fields
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [countdown, setCountdown] = useState(0);
 
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -72,26 +59,6 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
     }
   }, [password]);
 
-  const handleSendOtp = () => {
-    if (!phone || phone.length < 10) {
-      toast.error('Please enter a valid 10-digit mobile number');
-      return;
-    }
-    setOtpSent(true);
-    setCountdown(60);
-    toast.success(`OTP sent to +91 ${phone.slice(-4).padStart(10, '•')}`);
-    // Simulate countdown
-    const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
-
   const handleSocialAuth = (provider: 'google' | 'apple') => {
     toast.loading(`Connecting with ${provider === 'google' ? 'Google' : 'Apple'}...`, { duration: 1500 });
     // In production this triggers OAuth redirect; graceful fallback toast:
@@ -112,20 +79,6 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
 
     try {
       if (mode === 'login') {
-        if (loginMethod === 'phone') {
-          // Demo phone login simulation
-          if (!otp || otp.length < 4) {
-            toast.error('Please enter the 4-digit verification code sent to your phone');
-            setLoading(false);
-            return;
-          }
-          toast.success('Mobile verification successful!');
-          window.dispatchEvent(new Event('auth-change'));
-          const target = redirectParam && redirectParam.startsWith('/') ? redirectParam : '/orders';
-          window.location.href = target;
-          return;
-        }
-
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -169,89 +122,14 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto rounded-3xl overflow-hidden shadow-2xl border border-rose-100/60 dark:border-slate-800 bg-white dark:bg-slate-900 grid grid-cols-1 lg:grid-cols-12">
-      {/* Left Lifestyle Visual Showcase (5 cols on desktop) */}
-      <div className="lg:col-span-5 relative bg-[#1c0812] text-white p-8 sm:p-10 flex flex-col justify-between overflow-hidden min-h-[460px] lg:min-h-[640px]">
-        {/* Background Image with Rich Burgundy/Rose Gradient Overlay */}
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-30 mix-blend-luminosity scale-105 transition-transform duration-1000"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1549465220-1a8b9238cd48?q=80&w=1200&auto=format&fit=crop')`,
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#2b0818]/90 via-[#400e26]/80 to-[#14040d]/95" />
-
-        {/* Ambient Decorative Lighting */}
-        <div className="absolute -top-24 -left-24 w-72 h-72 bg-rose-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Brand Header */}
-        <div className="relative z-10 space-y-3">
-          <Link href="/" className="inline-flex items-center gap-2 group">
-            <span className="font-serif text-2xl sm:text-3xl font-extrabold tracking-wide text-rose-100 group-hover:text-white transition">
-              {brand.brand_name || 'Kavayura Hampers'}
-            </span>
-          </Link>
-          <div className="inline-block px-3 py-1 rounded-full bg-rose-950/60 border border-rose-400/30 text-rose-200 text-[11px] font-semibold tracking-wide uppercase">
-            Artisan Gifting Atelier
-          </div>
-          <p className="text-sm text-rose-100/80 leading-relaxed max-w-sm pt-2">
-            Curated hampers handcrafted with love, gourmet delights, and bespoke personal touches for life&apos;s most cherished celebrations.
-          </p>
-        </div>
-
-        {/* Trust Badges & Highlights */}
-        <div className="relative z-10 space-y-4 my-8">
-          <div className="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-400 to-amber-500 flex items-center justify-center text-white shrink-0 shadow-md">
-              <Gift className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-bold text-sm text-white">Thoughtful Gift Hampers</p>
-              <p className="text-xs text-rose-200/70">Browse gifts for the moments that matter.</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-white shrink-0 shadow-md">
-              <Star className="w-5 h-5 fill-white text-white" />
-            </div>
-            <div>
-              <p className="font-bold text-sm text-white">Make It Personal</p>
-              <p className="text-xs text-rose-200/70">Create a custom hamper and add a message.</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 p-3 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-sm">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 flex items-center justify-center text-white shrink-0 shadow-md">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-bold text-sm text-white">Delivery Details Up Front</p>
-              <p className="text-xs text-rose-200/70">Check PIN code coverage before you order.</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Customer Testimonial Quote */}
-        <div className="relative z-10 pt-4 border-t border-white/15">
-          <p className="text-xs text-rose-100/90 italic leading-relaxed">
-            &ldquo;The unboxing experience brought genuine happy tears to my sister on her milestone anniversary. Absolute perfection.&rdquo;
-          </p>
-          <p className="text-[11px] font-semibold text-rose-300 mt-1">
-            — Priya Sengupta, Bangalore
-          </p>
-        </div>
-      </div>
-
-      {/* Right Interactive Auth Form Panel (7 cols on desktop) */}
-      <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
-        {/* Mobile Brand Header (visible on small screens) */}
-        <div className="lg:hidden text-center mb-6">
-          <h2 className="font-serif text-2xl font-bold text-rose-950 dark:text-rose-100">
+    <div className="w-full max-w-xl mx-auto rounded-3xl overflow-hidden shadow-xl border border-amber-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <div className="p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
+        <div className="text-center mb-7">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">🪔 A SEASON OF LOVE &amp; LIGHT ✨</p>
+          <h2 className="mt-2 font-serif text-2xl font-bold text-rose-950 dark:text-rose-100">
             {brand.brand_name || 'Kavayura Hampers'}
           </h2>
-          <p className="text-xs text-slate-500 mt-1">Bespoke Luxury Gifting Experience</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Spread Love, Share the Sparkle 💫</p>
         </div>
 
         {/* Mode Toggle Tabs: Sign In vs Create Account */}
@@ -328,34 +206,6 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
           </span>
         </div>
 
-        {/* Sign In Method Toggle: Email vs Mobile OTP */}
-        {mode === 'login' && (
-          <div className="flex justify-center gap-4 my-3 text-xs">
-            <button
-              type="button"
-              onClick={() => setLoginMethod('email')}
-              className={`pb-1 font-semibold transition border-b-2 ${
-                loginMethod === 'email'
-                  ? 'border-rose-600 text-rose-600 dark:border-rose-400 dark:text-rose-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              Email & Password
-            </button>
-            <button
-              type="button"
-              onClick={() => setLoginMethod('phone')}
-              className={`pb-1 font-semibold transition border-b-2 ${
-                loginMethod === 'phone'
-                  ? 'border-rose-600 text-rose-600 dark:border-rose-400 dark:text-rose-400'
-                  : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-            >
-              Mobile Number (OTP)
-            </button>
-          </div>
-        )}
-
         {/* Main Form */}
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
           {/* Register: Full Name */}
@@ -378,77 +228,24 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
             </div>
           )}
 
-          {/* Email or Phone field */}
-          {mode === 'login' && loginMethod === 'phone' ? (
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Mobile Number <span className="text-rose-500">*</span>
-              </label>
-              <div className="flex gap-2">
-                <div className="flex items-center px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  +91
-                </div>
-                <div className="relative flex-1">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                    placeholder="98765 43210"
-                    required
-                    className="w-full text-xs pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleSendOtp}
-                  disabled={countdown > 0}
-                  className="text-xs shrink-0"
-                >
-                  {countdown > 0 ? `${countdown}s` : otpSent ? 'Resend' : 'Send OTP'}
-                </Button>
-              </div>
-
-              {otpSent && (
-                <div className="mt-3">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Enter 4-Digit Verification Code
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
-                    placeholder="••••"
-                    className="w-full text-center tracking-widest font-mono text-base font-bold py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-rose-50/50 dark:bg-rose-950/20 focus:outline-none focus:ring-2 focus:ring-rose-500 text-slate-900 dark:text-white"
-                  />
-                </div>
-              )}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              Email Address <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="aditi@example.com"
+                required
+                className="w-full text-xs pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 text-slate-900 dark:text-white"
+              />
             </div>
-          ) : (
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Email Address <span className="text-rose-500">*</span>
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="aditi@example.com"
-                  required
-                  className="w-full text-xs pl-10 pr-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
-          )}
+          </div>
 
-          {/* Password field (if not loginMethod === 'phone') */}
-          {!(mode === 'login' && loginMethod === 'phone') && (
+          {/* Password field */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -501,8 +298,6 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
                 </div>
               )}
             </div>
-          )}
-
           {/* Checkboxes: Remember Me or Terms */}
           {mode === 'login' ? (
             <div className="flex items-center justify-between pt-1">
@@ -561,17 +356,6 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
           </button>
         </form>
 
-        {/* Trust Badges Footer */}
-        <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-4 text-[11px] text-slate-400">
-          <span className="flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            Your account information stays private
-          </span>
-          <span>•</span>
-          <span>100% Verified Gifting</span>
-          <span>•</span>
-          <span>Pan-India Care</span>
-        </div>
       </div>
     </div>
   );

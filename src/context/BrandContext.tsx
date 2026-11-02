@@ -31,7 +31,7 @@ export const DEFAULT_BRAND_CONFIG: BrandConfig = {
   support_address: 'Mumbai, Maharashtra, India',
   primary_color: '#d97706',
   accent_color: '#e11d48',
-  announcement_text: '✨ Kavayura Hampers | Handcrafted Luxury Gifts & Nationwide Express Delivery',
+  announcement_text: '🪔 A SEASON OF LOVE & LIGHT✨ | Spread Love, Share the Sparkle💫',
 };
 
 interface BrandContextType {

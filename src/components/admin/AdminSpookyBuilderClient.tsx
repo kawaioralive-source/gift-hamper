@@ -34,12 +34,12 @@ const CATEGORIES = [
 ];
 
 const PRESET_IMAGES = [
-  { label: '🎃 Spooky Midnight Crate', url: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=400&q=80', cat: 'box' },
-  { label: '🍬 Ghost Chocolate Truffles', url: 'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=400&q=80', cat: 'treat' },
-  { label: '🍾 Spooky Sparkling Wine', url: 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=400&q=80', cat: 'beverage' },
-  { label: '🕯️ Pumpkin Soy Candle', url: 'https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=400&q=80', cat: 'keepsake' },
-  { label: '💌 Spooky Foil Card', url: 'https://images.unsplash.com/photo-1513885535751-8b9238cd48?auto=format&fit=crop&w=400&q=80', cat: 'card' },
-  { label: '🎀 Velvet Black Ribbon', url: 'https://images.unsplash.com/photo-1543589077-47d51b3d4671?auto=format&fit=crop&w=400&q=80', cat: 'packaging' },
+  { label: '🎁 Diwali Gift Crate', url: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=400&q=80', cat: 'box' },
+  { label: '🍬 Chocolate Truffles', url: 'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=400&q=80', cat: 'treat' },
+  { label: '🥂 Celebration Sparkling Drink', url: 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=400&q=80', cat: 'beverage' },
+  { label: '🪔 Festive Soy Candle', url: 'https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=400&q=80', cat: 'keepsake' },
+  { label: '💌 Diwali Greeting Card', url: 'https://images.unsplash.com/photo-1513885535751-8b9238cd48?auto=format&fit=crop&w=400&q=80', cat: 'card' },
+  { label: '🎀 Festive Ribbon', url: 'https://images.unsplash.com/photo-1543589077-47d51b3d4671?auto=format&fit=crop&w=400&q=80', cat: 'packaging' },
 ];
 
 export function AdminSpookyBuilderClient() {
@@ -155,7 +155,7 @@ export function AdminSpookyBuilderClient() {
           body: JSON.stringify(formData),
         });
         if (res.ok) {
-          toast.success('Item added to Spooky Builder!');
+          toast.success('Item added to Hamper Builder!');
           setShowModal(false);
           fetchItems();
         } else {
@@ -205,10 +205,10 @@ export function AdminSpookyBuilderClient() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 text-orange-400 text-xs font-bold tracking-wider uppercase mb-3 border border-orange-500/30">
               <Sparkles className="w-3.5 h-3.5 animate-spin" style={{ animationDuration: '4s' }} />
-              Spooky Hamper Builder Catalog
+              Hamper Builder Catalog
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
-              🎃 Spooky Builder Products
+              🎁 Hamper Builder Products
             </h1>
             <p className="text-slate-300 text-sm sm:text-base mt-2 max-w-2xl leading-relaxed">
               Add and customize items for the interactive Hamper Builder. All changes save directly to Supabase and reflect instantly in the customer builder.
@@ -379,7 +379,7 @@ export function AdminSpookyBuilderClient() {
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-                  {editingItem ? 'Edit Builder Product' : 'Add Product to Spooky Builder'}
+                  {editingItem ? 'Edit Builder Product' : 'Add Product to Hamper Builder'}
                 </h3>
               </div>
               <button
@@ -399,7 +399,7 @@ export function AdminSpookyBuilderClient() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. 🎃 Dark Chocolate Bat Truffles"
+                  placeholder="e.g. Diwali Chocolate Truffles"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"

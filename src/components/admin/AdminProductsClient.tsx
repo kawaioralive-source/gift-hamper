@@ -337,7 +337,7 @@ export function AdminProductsClient() {
               className="border-orange-500/40 text-orange-600 dark:text-orange-400 hover:bg-orange-500/10 hover:border-orange-500 shadow-sm"
               leftIcon={<Sparkles className="w-4 h-4 text-orange-500 animate-pulse" />}
             >
-              🎃 Spooky Builder Items
+              🎁 Hamper Builder Items
             </Button>
           </Link>
           <Button variant="outline" onClick={() => setShowFilters(!showFilters)} leftIcon={<Filter className="w-4 h-4" />}>

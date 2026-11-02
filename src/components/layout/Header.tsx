@@ -17,7 +17,6 @@ import {
   LogOut,
   Gift,
   Truck,
-  MessageCircle,
   Package,
   Layers,
   Calendar,
@@ -33,10 +32,10 @@ import { useBrand } from '@/hooks/useBrand';
 import { useSiteImages } from '@/context/SiteImagesContext';
 
 const POPULAR_SEARCH_TAGS = [
-  '🎃 Halloween Hampers',
-  '🍫 Belgian Truffles',
-  '🍂 Autumn Harvest',
-  '🕯️ Gothic Luxe',
+  '🪔 Diwali Hampers',
+  '🍫 Artisan Chocolates',
+  '🎀 Festive Gifts',
+  '✨ Luxury Hampers',
   'Corporate Crates',
 ];
 
@@ -80,15 +79,17 @@ export function Header() {
   const { brand } = useBrand();
   const { config: siteImages } = useSiteImages();
   const navigationItems = siteImages.header.navigation_items.filter((item) => item.label.trim() && item.href.trim());
+  const legacySeasonalPromo = Boolean(activePromo && /halloween|spooky|haunt|witch/i.test(`${activePromo.code} ${activePromo.description || ''}`));
+  const visiblePromo = legacySeasonalPromo ? null : activePromo;
   const announcementText = siteImages.halloween_banner.active
     ? siteImages.halloween_banner.banner_text
-    : activePromo?.description || '';
+    : visiblePromo?.description || '';
   const announcementCode = siteImages.halloween_banner.active
     ? siteImages.halloween_banner.banner_code
-    : activePromo?.code || '';
+    : visiblePromo?.code || '';
   const announcementDiscount = siteImages.halloween_banner.active
     ? siteImages.halloween_banner.banner_discount
-    : activePromo?.percentage ? `${activePromo.percentage}% OFF` : '';
+    : visiblePromo?.percentage ? `${visiblePromo.percentage}% OFF` : '';
 
   // Scroll detection for header backdrop styling
   useEffect(() => {
@@ -278,13 +279,13 @@ export function Header() {
       className={cn(
         'sticky top-0 z-50 w-full bg-slate-950/95 backdrop-blur-xl border-b transition-all duration-200 pt-[env(safe-area-inset-top,0px)]',
         isScrolled
-          ? 'border-orange-500/30 shadow-lg shadow-orange-950/20'
-          : 'border-orange-500/15 shadow-none'
+          ? 'border-amber-500/30 shadow-lg shadow-rose-950/20'
+          : 'border-amber-500/15 shadow-none'
       )}
     >
       {/* 1. TOP PROMOTIONAL ANNOUNCEMENT BAR (Continuous Loop Marquee Moving Right) */}
       {!announcementDismissed && Boolean(announcementText) && (
-        <div className="relative bg-gradient-to-r from-purple-950 via-slate-900 via-orange-950 to-purple-950 border-b border-orange-500/20 text-white text-[11px] sm:text-xs py-2 px-2 font-medium tracking-wide shadow-inner overflow-hidden">
+        <div className="relative bg-gradient-to-r from-rose-950 via-[#7A1F25] to-amber-800 border-b border-amber-300/30 text-white text-[11px] sm:text-xs py-2 px-2 font-medium tracking-wide shadow-inner overflow-hidden">
           <div className="w-full mx-auto flex items-center justify-between gap-2">
             <div className="flex-1 overflow-hidden min-w-0">
               {/* @ts-ignore */}
@@ -298,7 +299,7 @@ export function Header() {
                 <span className="inline-flex items-center gap-6">
                   <span className="inline-flex items-center gap-2">
                     {announcementText}
-                    {announcementCode && <strong className="text-orange-300 font-bold tracking-wider uppercase bg-white/10 px-2 py-0.5 rounded border border-orange-400/30">{announcementCode}</strong>}
+                    {announcementCode && <strong className="text-amber-200 font-bold tracking-wider uppercase bg-white/10 px-2 py-0.5 rounded border border-amber-300/40">{announcementCode}</strong>}
                     {announcementDiscount && <strong>{announcementDiscount}</strong>}
                   </span>
                 </span>
@@ -361,13 +362,13 @@ export function Header() {
                 className={cn(
                   'text-sm font-semibold transition-colors relative py-1',
                   isActive(item.href)
-                    ? 'text-orange-400'
-                    : 'text-slate-200 hover:text-orange-400'
+                    ? 'text-amber-300'
+                    : 'text-slate-200 hover:text-amber-300'
                 )}
               >
                 {item.label}
                 {isActive(item.href) && (
-                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-orange-500 shadow-glow-halloween" />
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-amber-400" />
                 )}
               </Link>
             ))}
@@ -375,10 +376,10 @@ export function Header() {
             {/* Custom Builder Pill */}
             <Link
               href="/customize/new"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-orange-500/20 via-purple-500/20 to-orange-500/20 border border-orange-500/40 text-xs font-bold text-orange-300 hover:bg-orange-500/30 transition shrink-0 shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-rose-500/20 to-amber-500/20 border border-amber-400/40 text-xs font-bold text-amber-200 hover:bg-amber-500/30 transition shrink-0 shadow-sm"
             >
-              <WandSparkles className="w-3.5 h-3.5 text-orange-400 animate-pulse" />
-              <span>🎃 Spooky Builder</span>
+              <WandSparkles className="w-3.5 h-3.5 text-amber-300" />
+              <span>🎀 Build a Hamper</span>
             </Link>
           </div>
 
@@ -391,7 +392,7 @@ export function Header() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setIsSearchFocused(true)}
-                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-900 border border-orange-500/30 rounded-full focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500 text-slate-100 placeholder:text-slate-400 transition"
+                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-900 border border-amber-500/30 rounded-full focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 text-slate-100 placeholder:text-slate-400 transition"
               />
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               {searchQuery && (
@@ -518,7 +519,7 @@ export function Header() {
             <button
               type="button"
               onClick={openCartDrawer}
-              className="hidden lg:flex relative p-2 rounded-xl bg-slate-900 border border-orange-500/30 hover:border-orange-400 text-slate-200 transition items-center justify-center group shadow-glow-halloween/20"
+              className="hidden lg:flex relative p-2 rounded-xl bg-slate-900 border border-amber-500/30 hover:border-amber-400 text-slate-200 transition items-center justify-center group"
               aria-label={`Shopping cart (${cartCount})`}
             >
               <div className="w-6 h-6 rounded-lg overflow-hidden flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -832,22 +833,6 @@ export function Header() {
                 </button>
               </div>
 
-              {/* Concierge Help Box */}
-              <div className="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300">Need gifting guidance?</p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                  Our Hamper Concierge is ready to help you pick the perfect box.
-                </p>
-                <a
-                  href={`https://wa.me/919999999999?text=${encodeURIComponent('Hi MyKavayora, I need help selecting a luxury hamper.')}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Chat on WhatsApp</span>
-                </a>
-              </div>
             </div>
 
             {/* Drawer Footer: User Profile / Auth */}

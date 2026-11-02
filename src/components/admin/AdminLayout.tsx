@@ -11,7 +11,7 @@ import { useBrand } from '@/hooks/useBrand';
 const NAV_ITEMS = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/products', label: 'Products', icon: Package },
-  { href: '/admin/spooky-builder', label: '🎃 Spooky Builder', icon: Sparkles },
+  { href: '/admin/spooky-builder', label: 'Hamper Builder Items', icon: Sparkles },
   { href: '/admin/orders', label: 'Orders', icon: ShoppingCart },
   { href: '/admin/cancellation-tickets', label: 'Cancellation Tickets', icon: ShieldAlert },
   { href: '/admin/customers', label: 'Customers', icon: Users },

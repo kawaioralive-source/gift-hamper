@@ -49,17 +49,17 @@ interface HomepageConfig {
 }
 
 const DEFAULT_CONFIG: HomepageConfig = {
-  hero_headline: 'Unforgettable Gifts, Crafted With Love',
-  hero_subheadline: 'Surprise your loved ones, colleagues, and partners with artisan gourmet hampers, premium sparkling wines, and custom handmade keepsakes delivered right to their doorstep.',
-  hero_badge_text: 'Handcrafted Gift Experiences',
-  hero_primary_button_text: 'Explore Luxury Hampers',
+  hero_headline: '🪔 A SEASON OF LOVE & LIGHT✨\nSpread Love, Share the Sparkle💫',
+  hero_subheadline: 'Make this Diwali extra special with our lovingly curated hampers🎀, filled with delightful treats, thoughtful surprises and little touches of luxury.\n\nBecause every gift deserves to feel as special as the person receiving it. ❤️',
+  hero_badge_text: '🪔 Diwali Gift Collection',
+  hero_primary_button_text: 'Explore Diwali Hampers',
   hero_primary_button_link: '/shop',
   hero_secondary_button_text: 'Build Custom Hamper',
   hero_secondary_button_link: '/customize/new',
   hero_image_url: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=1000&q=80',
-  promotional_banner_active: true,
-  promotional_banner_text: '🌿 Special Welcome Offer: Use code WELCOME10 for 10% off your first luxury order!',
-  sections_order: ['story_highlights', 'hero', 'trust_bar', 'moods', 'promotions', 'occasions', 'featured', 'bestsellers', 'custom_builder', 'corporate', 'testimonials', 'faq', 'story'],
+  promotional_banner_active: false,
+  promotional_banner_text: '🪔 A SEASON OF LOVE & LIGHT✨ | Spread Love, Share the Sparkle💫',
+  sections_order: ['hero', 'story_highlights', 'trust_bar', 'moods', 'promotions', 'occasions', 'featured', 'bestsellers', 'custom_builder', 'corporate', 'testimonials', 'faq', 'story'],
   sections_visibility: {
     story_highlights: true,
     hero: true,
@@ -320,10 +320,10 @@ export function AdminHomepageEditorClient() {
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Main Headline <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="text"
+                <textarea
                   value={config.hero_headline}
                   onChange={(e) => setConfig({ ...config, hero_headline: e.target.value })}
+                  rows={2}
                   className="w-full px-3 py-2 text-sm font-bold font-serif rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-amber-500"
                 />
               </div>

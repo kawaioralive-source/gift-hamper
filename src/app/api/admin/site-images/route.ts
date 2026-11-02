@@ -68,6 +68,10 @@ export async function GET() {
     if (brandConfig?.logo_url) siteConfig.header.logo_url = brandConfig.logo_url;
     if (brandConfig?.logo_mobile_url) siteConfig.header.logo_mobile_url = brandConfig.logo_mobile_url;
 
+    // Old saved seasonal copy should not re-enable the retired Halloween theme
+    // after the current theme defaults have loaded.
+    siteConfig = mergeSiteImagesConfig(DEFAULT_SITE_IMAGES, siteConfig);
+
     return NextResponse.json({
       success: true,
       data: siteConfig,
@@ -185,7 +189,7 @@ export async function POST(request: NextRequest) {
           hero_primary_button_link: '/shop',
           hero_secondary_button_text: 'Build Custom Hamper',
           hero_secondary_button_link: '/customize/new',
-          sections_order: ['story_highlights', 'hero', 'trust_bar', 'occasions', 'featured', 'bestsellers', 'custom_builder', 'corporate', 'testimonials', 'story', 'faq'],
+          sections_order: ['hero', 'story_highlights', 'trust_bar', 'occasions', 'featured', 'bestsellers', 'custom_builder', 'corporate', 'testimonials', 'story', 'faq'],
           sections_visibility: {
             story_highlights: true,
             hero: true,

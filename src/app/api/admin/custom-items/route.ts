@@ -113,13 +113,13 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json({
       success: true,
-      message: 'Spooky Builder item created successfully',
+      message: 'Hamper Builder item created successfully',
       data: createdItem,
     });
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     return response;
   } catch (error) {
     console.error('Admin custom items POST error:', error);
-    return NextResponse.json({ success: false, error: 'Failed to create Spooky Builder item' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Failed to create Hamper Builder item' }, { status: 500 });
   }
 }

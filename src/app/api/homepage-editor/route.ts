@@ -7,17 +7,17 @@ import { DEFAULT_SITE_IMAGES, mergeSiteImagesConfig } from '@/types/site-images'
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_HOMEPAGE_CONFIG = {
-  hero_headline: 'Unforgettable Gifts, Crafted With Love',
-  hero_subheadline: 'Surprise your loved ones, colleagues, and partners with artisan gourmet hampers, premium sparkling wines, and custom handmade keepsakes delivered right to their doorstep.',
-  hero_badge_text: 'Handcrafted Gift Experiences',
-  hero_primary_button_text: 'Explore Luxury Hampers',
+  hero_headline: '🪔 A SEASON OF LOVE & LIGHT✨\nSpread Love, Share the Sparkle💫',
+  hero_subheadline: 'Make this Diwali extra special with our lovingly curated hampers🎀, filled with delightful treats, thoughtful surprises and little touches of luxury.\n\nBecause every gift deserves to feel as special as the person receiving it. ❤️',
+  hero_badge_text: '🪔 Diwali Gift Collection',
+  hero_primary_button_text: 'Explore Diwali Hampers',
   hero_primary_button_link: '/shop',
   hero_secondary_button_text: 'Build Custom Hamper',
   hero_secondary_button_link: '/customize/new',
   hero_image_url: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=1000&q=80',
-  promotional_banner_active: true,
-  promotional_banner_text: '🌿 Special Welcome Offer: Use code WELCOME10 for 10% off your first luxury order!',
-  sections_order: ['story_highlights', 'hero', 'trust_bar', 'occasions', 'featured', 'bestsellers', 'custom_builder', 'corporate', 'testimonials', 'story', 'faq'],
+  promotional_banner_active: false,
+  promotional_banner_text: '🪔 A SEASON OF LOVE & LIGHT✨ | Spread Love, Share the Sparkle💫',
+  sections_order: ['hero', 'story_highlights', 'trust_bar', 'occasions', 'featured', 'bestsellers', 'custom_builder', 'corporate', 'testimonials', 'story', 'faq'],
   sections_visibility: {
     story_highlights: true,
     hero: true,
@@ -38,6 +38,20 @@ const DEFAULT_HOMEPAGE_CONFIG = {
   status: 'published',
 };
 
+function isRetiredHalloweenConfig(config: Record<string, any> | null | undefined) {
+  if (!config) return false;
+  const savedCopy = [
+    config.hero_headline,
+    config.hero_subheadline,
+    config.hero_badge_text,
+    config.hero_primary_button_text,
+    config.hero_secondary_button_text,
+    config.promotional_banner_text,
+    typeof config.site_images_data === 'string' ? config.site_images_data : JSON.stringify(config.site_images_data || ''),
+  ].filter(Boolean).join(' ');
+  return /spooky|witch|gothic|haunt|pumpkin|halloween\s+(special|limited|sale)/i.test(savedCopy);
+}
+
 export async function GET() {
   try {
     const supabase = createClient();
@@ -55,9 +69,21 @@ export async function GET() {
       });
     }
 
+    const retiredSeasonalTheme = isRetiredHalloweenConfig(data);
     return NextResponse.json({
       success: true,
-      data,
+      data: retiredSeasonalTheme
+        ? {
+            ...data,
+            hero_headline: DEFAULT_HOMEPAGE_CONFIG.hero_headline,
+            hero_subheadline: DEFAULT_HOMEPAGE_CONFIG.hero_subheadline,
+            hero_badge_text: DEFAULT_HOMEPAGE_CONFIG.hero_badge_text,
+            hero_primary_button_text: DEFAULT_HOMEPAGE_CONFIG.hero_primary_button_text,
+            hero_secondary_button_text: DEFAULT_HOMEPAGE_CONFIG.hero_secondary_button_text,
+            promotional_banner_active: false,
+            promotional_banner_text: DEFAULT_HOMEPAGE_CONFIG.promotional_banner_text,
+          }
+        : data,
     });
   } catch (error) {
     console.error('Error fetching homepage config:', error);
@@ -103,10 +129,13 @@ export async function POST(request: NextRequest) {
         : currentConfig.site_images_data
       : null;
     const siteImages = mergeSiteImagesConfig(DEFAULT_SITE_IMAGES, storedSiteImages);
+    const retiredSeasonalTheme = isRetiredHalloweenConfig(currentConfig);
     const promotionalBannerActive = body.promotional_banner_active !== undefined
       ? Boolean(body.promotional_banner_active)
-      : currentConfig?.promotional_banner_active ?? siteImages.halloween_banner.active;
-    const promotionalBannerText = body.promotional_banner_text || currentConfig?.promotional_banner_text || siteImages.halloween_banner.banner_text;
+      : retiredSeasonalTheme ? false : currentConfig?.promotional_banner_active ?? siteImages.halloween_banner.active;
+    const promotionalBannerText = body.promotional_banner_text ||
+      (retiredSeasonalTheme ? DEFAULT_HOMEPAGE_CONFIG.promotional_banner_text : currentConfig?.promotional_banner_text) ||
+      siteImages.halloween_banner.banner_text;
     if (body.promotional_banner_active !== undefined || body.promotional_banner_text !== undefined) {
       siteImages.halloween_banner.active = promotionalBannerActive;
       siteImages.halloween_banner.banner_text = promotionalBannerText;

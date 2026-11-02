@@ -1386,7 +1386,7 @@ function PaymentSection({
 }) {
   const [selectedMethod, setSelectedMethod] = useState<'upi' | 'card' | 'netbanking' | 'cod'>('upi');
   const paymentMethods = [
-    { id: 'upi' as const, name: 'UPI', detail: 'Pay using a UPI app or QR code', icon: Smartphone },
+    { id: 'upi' as const, name: 'UPI', detail: 'Use your preferred UPI app', icon: Smartphone },
     { id: 'card' as const, name: 'Cards', detail: 'Credit or debit card', icon: CreditCard },
     { id: 'netbanking' as const, name: 'Net banking', detail: 'Pay from your bank account', icon: Building2 },
     { id: 'cod' as const, name: 'Cash on delivery', detail: 'Pay when your order arrives', icon: Banknote },
@@ -1396,8 +1396,9 @@ function PaymentSection({
     <div className="space-y-5">
       <section aria-labelledby="payment-method-heading" className="space-y-3">
         <div>
-          <h2 id="payment-method-heading" className="text-lg font-bold text-[#123A32] dark:text-white">Choose how to pay</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Online payments continue in the payment checkout after you confirm your order.</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-rose-800 dark:text-amber-300">Payment</p>
+          <h2 id="payment-method-heading" className="mt-1 text-xl font-bold text-[#123A32] dark:text-white">Choose how to pay</h2>
+          <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">Select a payment option. Online payment opens the available methods at checkout.</p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {paymentMethods.map(({ id, name, detail, icon: Icon }) => {
@@ -1409,10 +1410,10 @@ function PaymentSection({
                 aria-pressed={isSelected}
                 onClick={() => setSelectedMethod(id)}
                 className={cn(
-                  'flex min-h-[76px] items-center gap-3 rounded-2xl border-2 p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2',
+                  'flex min-h-[84px] items-center gap-3 rounded-2xl border-2 p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2',
                   isSelected
                     ? 'border-[#123A32] bg-[#E7F1EC] text-[#123A32] dark:border-emerald-400 dark:bg-emerald-950/40 dark:text-white'
-                    : 'border-slate-300 bg-white text-slate-800 hover:border-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
+                    : 'border-slate-300 bg-white text-slate-900 hover:border-amber-600 hover:bg-amber-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100'
                 )}
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#123A32] shadow-sm dark:bg-slate-800 dark:text-emerald-300"><Icon className="h-5 w-5" aria-hidden="true" /></span>
@@ -1428,10 +1429,23 @@ function PaymentSection({
       </section>
 
       {selectedMethod === 'upi' && (
-        <div className="rounded-2xl border border-emerald-900/20 bg-[#F7F4E9] p-4 dark:border-emerald-800 dark:bg-slate-900">
-          <p className="text-sm font-semibold text-[#123A32] dark:text-emerald-200">UPI apps supported at checkout</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {['Google Pay', 'PhonePe', 'Paytm', 'BHIM'].map((app) => <span key={app} className="rounded-full border border-emerald-900/20 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">{app}</span>)}
+        <div className="rounded-2xl border border-amber-300 bg-[#FFF9EF] p-4 sm:p-5 dark:border-amber-800 dark:bg-slate-900">
+          <p className="text-sm font-bold text-[#123A32] dark:text-amber-200">Pay with a UPI app</p>
+          <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">Choose an app in the payment window. These are common UPI options.</p>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { name: 'Google Pay', src: '/images/payments/google-pay.svg' },
+              { name: 'PhonePe', src: '/images/payments/phonepe.svg' },
+              { name: 'Paytm', src: '/images/payments/paytm.svg' },
+            ].map((app) => (
+              <div key={app.name} className="flex min-h-16 items-center justify-center gap-2 rounded-xl border border-amber-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+                <img src={app.src} alt="" aria-hidden="true" className="h-7 w-8 shrink-0 object-contain" />
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{app.name}</span>
+              </div>
+            ))}
+            <div className="flex min-h-16 items-center justify-center rounded-xl border border-dashed border-amber-300 bg-white/70 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+              Other UPI apps
+            </div>
           </div>
         </div>
       )}
@@ -1452,7 +1466,7 @@ function PaymentSection({
           {isProcessing ? 'Processing order…' : selectedMethod === 'cod' ? `Confirm order · ${formatCurrency(total)}` : `Continue to pay · ${formatCurrency(total)}`}
         </Button>
       </div>
-      <p className="text-center text-xs text-slate-600 dark:text-slate-300">Payment method options are confirmed in checkout before payment.</p>
+      <p className="text-center text-xs text-slate-700 dark:text-slate-300">You’ll review the selected payment method before completing payment.</p>
     </div>
   );
 }

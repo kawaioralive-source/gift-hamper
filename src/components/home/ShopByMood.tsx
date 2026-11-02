@@ -14,43 +14,43 @@ interface MoodItem {
   href: string;
 }
 
-const DEFAULT_HALLOWEEN_MOODS: MoodItem[] = [
+const DEFAULT_DIWALI_MOODS: MoodItem[] = [
   {
-    id: 'trick-or-treat',
-    title: '🎃 Trick or Treat',
-    tagline: 'Artisan dark chocolates, caramel skulls & gourmet confectionery',
-    tag: 'Spooky Treats',
+    id: 'festival-of-lights',
+    title: '🪔 Festival of Lights',
+    tagline: 'Delightful sweets and gourmet treats to share around the table',
+    tag: 'Diwali Favourites',
     image: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80',
     href: '/shop?category=Gourmet',
   },
   {
-    id: 'midnight-magic',
-    title: '🕯️ Midnight Magic',
-    tagline: 'Gothic scented candles, Pinot Noir & handcrafted silk cards',
-    tag: 'Mystic Vibe',
+    id: 'love-and-sparkle',
+    title: '✨ Love & Sparkle',
+    tagline: 'Thoughtful surprises and little touches of luxury',
+    tag: 'Made to Delight',
     image: 'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=800&q=80',
     href: '/occasions/anniversary',
   },
   {
-    id: 'pumpkin-warmth',
-    title: '🍂 Pumpkin Warmth',
-    tagline: 'Wildflower honey, cinnamon crisps, amber tea & wool keepsakes',
-    tag: 'Autumn Mood',
+    id: 'sweet-celebrations',
+    title: '🍬 Sweet Celebrations',
+    tagline: 'A joyful collection of confectionery, chocolate, and festive treats',
+    tag: 'Share a Little Joy',
     image: 'https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&fit=crop&w=800&q=80',
     href: '/occasions/birthday',
   },
   {
-    id: 'bewitched-royale',
-    title: '👑 Bewitched Royale',
-    tagline: 'French sparkling champagne, gold-leaf pralines & rigid keepsake crate',
-    tag: 'Luxury Mood',
+    id: 'golden-keepsakes',
+    title: '🎁 Golden Keepsakes',
+    tagline: 'Elegant gift boxes and custom touches for memorable moments',
+    tag: 'A Touch of Luxury',
     image: 'https://images.unsplash.com/photo-1513885535751-8b9238bd48?auto=format&fit=crop&w=800&q=80',
     href: '/shop?category=Luxury',
   },
 ];
 
 export function ShopByMood() {
-  const [moods, setMoods] = useState<MoodItem[]>(DEFAULT_HALLOWEEN_MOODS);
+  const [moods, setMoods] = useState<MoodItem[]>(DEFAULT_DIWALI_MOODS);
 
   useEffect(() => {
     async function loadMoods() {
@@ -58,7 +58,8 @@ export function ShopByMood() {
         const res = await fetch('/api/admin/site-images');
         if (res.ok) {
           const json = await res.json();
-          if (json.success && Array.isArray(json.data?.shop_by_mood) && json.data.shop_by_mood.length > 0) {
+          if (json.success && Array.isArray(json.data?.shop_by_mood) && json.data.shop_by_mood.length > 0 &&
+            !JSON.stringify(json.data.shop_by_mood).match(/halloween|spooky|witch|gothic|haunt|pumpkin/i)) {
             setMoods(
               json.data.shop_by_mood.map((m: any) => ({
                 id: m.id,
@@ -82,9 +83,9 @@ export function ShopByMood() {
     <section className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-10">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 text-xs font-bold text-orange-600 dark:text-orange-400 mb-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-xs font-bold text-rose-900 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-200 mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Curated Halloween Vibes</span>
+            <span>🪔 A Season of Love & Light</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white font-serif">
             Shop by Gifting Mood
@@ -95,7 +96,7 @@ export function ShopByMood() {
         </div>
         <Link
           href="/shop"
-          className="text-xs sm:text-sm font-bold text-orange-600 dark:text-orange-400 hover:text-orange-500 flex items-center gap-1"
+          className="text-xs sm:text-sm font-bold text-rose-800 dark:text-amber-300 hover:text-rose-600 flex items-center gap-1"
         >
           <span>View All Themes</span>
           <ArrowUpRight className="w-4 h-4" />
@@ -107,7 +108,7 @@ export function ShopByMood() {
           <Link
             key={mood.id}
             href={mood.href}
-            className="group relative rounded-3xl overflow-hidden aspect-[3/4] flex flex-col justify-end p-6 border border-orange-500/20 dark:border-orange-500/30 shadow-md hover:shadow-glow-halloween/30 transition-all duration-300 hover:-translate-y-1"
+            className="group relative rounded-3xl overflow-hidden aspect-[3/4] flex flex-col justify-end p-6 border border-amber-300/70 dark:border-amber-800 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
           >
             {/* Background Image with Zoom */}
             <img
@@ -123,7 +124,7 @@ export function ShopByMood() {
             {/* Content */}
             <div className="relative z-10 space-y-2">
               <div className="flex items-center justify-between">
-                <Badge variant="rose" className="text-[10px] uppercase font-bold tracking-wider bg-orange-600/90 text-white border-none">
+                <Badge variant="rose" className="text-[10px] uppercase font-bold tracking-wider bg-rose-700/95 text-white border-none">
                   {mood.tag}
                 </Badge>
                 <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0 duration-200">
