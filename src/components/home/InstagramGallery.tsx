@@ -10,7 +10,7 @@ const INSTAGRAM_POSTS = [
     image: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=400&h=400&fit=crop',
     likes: 2450,
     comments: 89,
-    hashtag: '#KawaiOraMoments',
+    hashtag: '#KawaioraHampers',
   },
   {
     id: '2',
@@ -57,9 +57,9 @@ export function InstagramGallery() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 text-xs font-semibold mb-4">
               <Instagram className="w-4 h-4" />
-              Follow Us @KawaiOraHampers
+              Follow Us @KawaioraHampers
             </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">#KawaiOraMoments</h2>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">#KawaioraHampers</h2>
             <p className="text-slate-600 dark:text-slate-400 text-sm mt-1">Share your unboxing moments and get featured</p>
           </div>
           <Button variant="outline" leftIcon={<Instagram className="w-5 h-5" />}>
@@ -106,11 +106,11 @@ export function InstagramGallery() {
             <Instagram className="w-16 h-16 text-white/20 mb-4" />
             <h3 className="text-2xl sm:text-3xl font-bold text-white mb-2">Tag Us to Get Featured!</h3>
             <p className="text-white/80 mb-6 max-w-md">
-              Share your KawaiOra unboxing moments with #KawaiOraMoments for a chance to be featured and win exciting gifts!
+              Share your Kawaiora Hampers unboxing moments with #KawaioraHampers for a chance to be featured and win exciting gifts!
             </p>
             <Button variant="secondary" size="lg" leftIcon={<Instagram className="w-5 h-5" />}>
               <a href="https://instagram.com/kawaiorahampers" target="_blank" rel="noopener noreferrer">
-                Follow @KawaiOraHampers
+                Follow @KawaioraHampers
               </a>
             </Button>
           </div>

@@ -632,7 +632,7 @@ export function CheckoutClient() {
         key: rzpOrderData.data.key_id,
         amount: rzpOrderData.data.amount,
         currency: rzpOrderData.data.currency || 'INR',
-        name: brand.brand_name || 'KawaiOra Artisan Hampers',
+        name: brand.brand_name || 'Kawaiora Hampers',
         description: `Order #${String(orderId).slice(0, 8).toUpperCase()}`,
         image: brand.logo_url || '/images/brand_logo_horizontal.jpg',
         order_id: rzpOrderData.data.order_id,
@@ -643,7 +643,7 @@ export function CheckoutClient() {
         },
         notes: {
           order_id: String(orderId),
-          store: brand.brand_short_name || 'KawaiOra Hampers',
+          store: brand.brand_short_name || 'Kawaiora Hampers',
           channel: chosenPaymentMethod,
         },
         config: {

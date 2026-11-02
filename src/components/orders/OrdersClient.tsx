@@ -317,7 +317,7 @@ export function OrdersClient() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700 gap-4">
                 <div>
                   <h2 className="text-xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400">
-                    KAWAIORA ARTISAN HAMPERS
+                    KAWAIORA HAMPERS
                   </h2>
                   <p className="text-xs text-slate-500">Luxury Handcrafted Hampers & Nationwide Gifting</p>
                   <p className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-1">
@@ -580,7 +580,7 @@ function OrderRecordCard({
             </div>
           )}
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Package managed with Express Nationwide Delivery via KawaiOra Logistics.
+            Package managed with express nationwide delivery by Kawaiora Hampers.
           </p>
         </div>
 
@@ -620,7 +620,7 @@ function OrderRecordCard({
                       {productName}
                     </Link>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      Sold by: <span className="font-semibold text-slate-700 dark:text-slate-300">KawaiOra Artisan Hampers</span>
+                      Sold by: <span className="font-semibold text-slate-700 dark:text-slate-300">Kawaiora Hampers</span>
                     </p>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                       Qty: <span className="font-bold">{item.quantity}</span> • Price: <span className="font-bold font-mono">{formatCurrency(item.price_at_purchase)}</span>

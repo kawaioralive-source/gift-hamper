@@ -104,7 +104,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             <div className="h-10 px-2 py-0.5 bg-white rounded-lg flex items-center justify-center">
               <img
                 src={brand.logo_url || '/images/kawaiora-logo.png'}
-                alt={brand.brand_short_name || 'KawaiOra'}
+                alt={brand.brand_short_name || 'Kawaiora Hampers'}
                 className="h-7 w-auto object-contain"
               />
             </div>

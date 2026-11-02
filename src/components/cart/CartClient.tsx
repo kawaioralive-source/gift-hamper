@@ -202,7 +202,7 @@ function EmptyCart() {
         <div className="absolute inset-0 bg-gradient-to-tr from-amber-500/20 via-rose-500/15 to-transparent rounded-full blur-2xl animate-pulse"></div>
         <img
           src="/images/luxury-cart.png"
-          alt="KawaiOra Artisan Shopping Cart"
+          alt="Kawaiora Hampers shopping cart"
           className="relative z-10 w-full h-full object-contain drop-shadow-2xl hover:scale-105 transition-transform duration-300"
         />
       </div>

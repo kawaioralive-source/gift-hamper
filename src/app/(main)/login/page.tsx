@@ -3,8 +3,8 @@ import { Suspense } from 'react';
 import { AuthFormCard } from '@/components/auth/AuthFormCard';
 
 export const metadata: Metadata = {
-  title: 'Sign In | Kavayura Hampers',
-  description: 'Sign in to your Kavayura Hampers account to track orders, save bespoke gift hampers, and manage deliveries.',
+  title: 'Sign In | Kawaiora Hampers',
+  description: 'Sign in to your Kawaiora Hampers account to track orders, save bespoke gift hampers, and manage deliveries.',
 };
 
 export default function LoginPage() {

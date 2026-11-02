@@ -133,7 +133,7 @@ export function CustomerReviews() {
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">Customer Reviews</h2>
           <p className="text-slate-600 dark:text-slate-400 text-base mt-3">
-            Real feedback from customers who celebrated their moments with KawaiOra Hampers.
+            Real feedback from customers who celebrated their moments with Kawaiora Hampers.
           </p>
 
           <div className="mt-5">

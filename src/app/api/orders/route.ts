@@ -375,7 +375,7 @@ function formatOrderRecord(o: any, productsMap: Map<string, any>) {
       contact: o.customer_phone || o.recipient_phone || null,
     },
     merchant: {
-      name: 'KawaiOra Artisan Hampers',
+      name: 'Kawaiora Hampers',
     },
     paid_at: o.confirmed_at || o.created_at || new Date().toISOString(),
   } : null;

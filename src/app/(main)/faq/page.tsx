@@ -18,7 +18,7 @@ export default function FAQPage() {
     <div className="container-custom py-16 space-y-8 max-w-4xl mx-auto">
       <div className="text-center space-y-2">
         <h1 className="text-4xl font-bold">Frequently Asked Questions</h1>
-        <p className="text-slate-500">Everything you need to know about KawaiOra Hampers</p>
+        <p className="text-slate-500">Everything you need to know about Kawaiora Hampers</p>
       </div>
 
       <div className="space-y-4">

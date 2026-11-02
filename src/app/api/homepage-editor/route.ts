@@ -33,7 +33,7 @@ const DEFAULT_HOMEPAGE_CONFIG = {
     faq: true,
   },
   story_title: 'The Art of Thoughtful Gifting',
-  story_text: 'Every KawaiOra hamper is thoughtfully curated by our artisan team. From handcrafted gourmet confectionery to hand-tied satin ribbons, we transform gifting into an unforgettable emotional celebration.',
+  story_text: 'Every Kawaiora Hampers gift is thoughtfully curated by our artisan team. From handcrafted gourmet confectionery to hand-tied satin ribbons, we transform gifting into an unforgettable emotional celebration.',
   story_image_url: 'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=1000&q=80',
   status: 'published',
 };

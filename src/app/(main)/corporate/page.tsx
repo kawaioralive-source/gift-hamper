@@ -131,7 +131,7 @@ export default function CorporateGiftingPage() {
                 {submittedReference}
               </div>
               <p className="text-xs text-slate-500 mb-8 max-w-md mx-auto">
-                A KawaiOra Corporate Gifting Specialist will review your request and send a tailored digital quotation and product catalog within 4 business hours.
+                A Kawaiora Hampers corporate gifting specialist will review your request and send a tailored digital quotation and product catalog within 4 business hours.
               </p>
               <div className="flex gap-4 justify-center">
                 <Button variant="outline" onClick={() => setSubmittedReference(null)}>

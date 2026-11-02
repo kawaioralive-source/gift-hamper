@@ -440,7 +440,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
 
               {ticket.status === 'pending' || ticket.status === 'under_review' ? (
                 <p className="text-xs opacity-80 pt-1">
-                  Our Kavayura Hampers fulfilment team is reviewing your ticket. Your order remains active until an administrator takes action. You will be notified once a decision is made.
+                  Our Kawaiora Hampers fulfilment team is reviewing your ticket. Your order remains active until an administrator takes action. You will be notified once a decision is made.
                 </p>
               ) : ticket.status === 'approved' ? (
                 <p className="text-xs opacity-80 pt-1">
@@ -663,7 +663,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
                       {productName}
                     </Link>
                     <p className="text-xs text-slate-500 mt-1">
-                      Sold by: <span className="font-semibold text-slate-700 dark:text-slate-300">KawaiOra Artisan Hampers</span>
+                      Sold by: <span className="font-semibold text-slate-700 dark:text-slate-300">Kawaiora Hampers</span>
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">Condition: New</p>
                     <p className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-2">
@@ -713,7 +713,7 @@ export function OrderDetailClient({ orderId }: { orderId: string }) {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-700 gap-4">
                 <div>
                   <h2 className="text-xl font-bold tracking-tight text-emerald-700 dark:text-emerald-400 uppercase">
-                    {brand.brand_name || 'KAWAIORA ARTISAN HAMPERS'}
+                    {brand.brand_name || 'KAWAIORA HAMPERS'}
                   </h2>
                   <p className="text-slate-500">{brand.brand_tagline || 'Luxury Handcrafted Hampers & Nationwide Gifting'}</p>
                   <p className="font-mono text-slate-600 dark:text-slate-400 mt-0.5">

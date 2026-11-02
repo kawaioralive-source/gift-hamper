@@ -286,7 +286,7 @@ export function AdminBrandClient() {
                   type="text"
                   value={form.brand_name}
                   onChange={(e) => setForm({ ...form, brand_name: e.target.value })}
-                  placeholder="e.g. KawaiOra Artisan Hampers"
+                  placeholder="e.g. Kawaiora Hampers"
                   className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
@@ -303,7 +303,7 @@ export function AdminBrandClient() {
                     type="text"
                     value={form.brand_short_name}
                     onChange={(e) => setForm({ ...form, brand_short_name: e.target.value })}
-                    placeholder="e.g. KawaiOra"
+                  placeholder="e.g. Kawaiora Hampers"
                     className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"
                   />
                   <p className="text-[11px] text-slate-400 mt-1">
@@ -339,7 +339,7 @@ export function AdminBrandClient() {
                 <textarea
                   value={form.brand_tagline}
                   onChange={(e) => setForm({ ...form, brand_tagline: e.target.value })}
-                  placeholder="e.g. Artisan Handcrafted Hampers & Nationwide Luxury Gifting"
+                  placeholder="e.g. Thoughtful hampers for life’s memorable moments."
                   rows={2}
                   className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
@@ -353,7 +353,7 @@ export function AdminBrandClient() {
                   type="text"
                   value={form.announcement_text}
                   onChange={(e) => setForm({ ...form, announcement_text: e.target.value })}
-                  placeholder="e.g. 🌿 KAWAIORA Artisan Hampers | Nationwide Express Delivery & Handcrafted Luxury Gifts"
+                  placeholder="e.g. Kawaiora Hampers | Thoughtful Gifts for Life’s Memorable Moments"
                   className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
@@ -473,7 +473,7 @@ export function AdminBrandClient() {
                   type="email"
                   value={form.support_email}
                   onChange={(e) => setForm({ ...form, support_email: e.target.value })}
-                  placeholder="support@kawaiora.com"
+                  placeholder="kawaioralive@gmail.com"
                   className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
@@ -486,7 +486,7 @@ export function AdminBrandClient() {
                   type="text"
                   value={form.support_phone}
                   onChange={(e) => setForm({ ...form, support_phone: e.target.value })}
-                  placeholder="+91 98201 45821"
+                  placeholder="+91 98935 50915"
                   className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
@@ -499,7 +499,7 @@ export function AdminBrandClient() {
                   type="text"
                   value={form.support_address}
                   onChange={(e) => setForm({ ...form, support_address: e.target.value })}
-                  placeholder="Mumbai, Maharashtra, India"
+                  placeholder="Prayagraj, Uttar Pradesh, India"
                   className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>

@@ -338,14 +338,14 @@ export function Header() {
             <Link
               href="/"
               className="flex items-center shrink-0 group"
-              aria-label={`${brand.brand_short_name || 'Kavayura Hampers'} Home`}
+              aria-label={`${brand.brand_short_name || 'Kawaiora Hampers'} Home`}
             >
               <div className="h-12 sm:h-14 px-2.5 sm:px-3 py-1 bg-white rounded-xl sm:rounded-2xl flex items-center justify-center transition group-hover:scale-105">
                 <picture>
                   <source media="(max-width: 1023px)" srcSet={siteImages.header.logo_mobile_url || siteImages.header.logo_url} />
                   <img
                     src={siteImages.header.logo_url || brand.logo_url || '/images/kawaiora-logo.png'}
-                    alt={brand.brand_name || 'Kavayura Hampers'}
+                    alt={brand.brand_name || 'Kawaiora Hampers'}
                     className="h-8 sm:h-10 w-auto object-contain"
                   />
                 </picture>
@@ -729,7 +729,7 @@ export function Header() {
                 <div className="h-10 px-2.5 py-1 bg-white rounded-xl flex items-center justify-center">
                   <img
                     src={siteImages.header.logo_mobile_url || siteImages.header.logo_url || brand.logo_url || '/images/kawaiora-logo.png'}
-                    alt={brand.brand_name || 'Kavayura Hampers'}
+                    alt={brand.brand_name || 'Kawaiora Hampers'}
                     className="h-7 w-auto object-contain"
                   />
                 </div>

@@ -6,7 +6,7 @@ import { Mail, Phone, MapPin } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Contact Us',
-  description: 'Get in touch with KawaiOra customer support for corporate gifting, order inquiries, or custom hamper requests.',
+  description: 'Contact Kawaiora Hampers for corporate gifting, order inquiries, and custom hamper support.',
 };
 
 export default function ContactPage() {
@@ -33,7 +33,7 @@ export default function ContactPage() {
             <Mail className="w-6 h-6 text-amber-500" />
             <div>
               <p className="font-semibold text-sm">Email Support</p>
-              <p className="text-slate-500 text-sm">hello@kawaiora.com</p>
+              <a className="text-slate-500 text-sm hover:text-amber-600" href="mailto:kawaioralive@gmail.com">kawaioralive@gmail.com</a>
             </div>
           </Card>
 
@@ -41,7 +41,7 @@ export default function ContactPage() {
             <Phone className="w-6 h-6 text-amber-500" />
             <div>
               <p className="font-semibold text-sm">Phone Hotline</p>
-              <p className="text-slate-500 text-sm">+91 98765 43210</p>
+              <a className="text-slate-500 text-sm hover:text-amber-600" href="tel:+919893550915">+91 98935 50915</a>
             </div>
           </Card>
 
@@ -49,7 +49,7 @@ export default function ContactPage() {
             <MapPin className="w-6 h-6 text-amber-500" />
             <div>
               <p className="font-semibold text-sm">Headquarters</p>
-              <p className="text-slate-500 text-sm">Mumbai, Maharashtra, India</p>
+              <p className="text-slate-500 text-sm">Prayagraj, Uttar Pradesh, India</p>
             </div>
           </Card>
         </div>

@@ -55,7 +55,7 @@ export function WhyChooseUs() {
       <div className="container-custom">
         <div className="text-center max-w-2xl mx-auto mb-10">
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white font-serif">
-            Why Choose {brand.brand_short_name || 'KawaiOra'}?
+            Why Choose {brand.brand_short_name || 'Kawaiora Hampers'}?
           </h2>
           <p className="text-slate-600 dark:text-slate-400 text-base mt-3">
             We don't just deliver gifts - we deliver unforgettable experiences crafted with love and attention to detail.

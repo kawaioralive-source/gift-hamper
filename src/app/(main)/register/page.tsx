@@ -3,8 +3,8 @@ import { Suspense } from 'react';
 import { AuthFormCard } from '@/components/auth/AuthFormCard';
 
 export const metadata: Metadata = {
-  title: 'Create Account | Kavayura Hampers',
-  description: 'Join Kavayura Hampers for exclusive luxury gifting privileges, personalized hampers, and priority delivery.',
+  title: 'Create Account | Kawaiora Hampers',
+  description: 'Join Kawaiora Hampers for exclusive luxury gifting privileges, personalized hampers, and priority delivery.',
 };
 
 export default function RegisterPage() {

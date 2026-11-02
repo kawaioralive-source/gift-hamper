@@ -479,11 +479,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (product) {
     return {
       title: product.name,
-      description: product.short_description || `Shop ${product.name} - KawaiOra Artisan Hampers`,
+      description: product.short_description || `Shop ${product.name} - Kawaiora Hampers`,
     };
   }
 
-  return { title: 'Product Details | KawaiOra Artisan Hampers' };
+  return { title: 'Product Details | Kawaiora Hampers' };
 }
 
 export default async function ProductDetailPage({ params }: Props) {
@@ -504,7 +504,7 @@ export default async function ProductDetailPage({ params }: Props) {
         currency="INR"
         availability={activeProduct.stock > 0 ? 'InStock' : 'OutOfStock'}
         sku={activeProduct.sku || undefined}
-        brand="KawaiOra Artisan Hampers"
+        brand="Kawaiora Hampers"
         category={activeProduct.category?.name}
         rating={activeProduct.rating}
         reviewCount={activeProduct.review_count}

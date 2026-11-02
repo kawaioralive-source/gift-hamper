@@ -20,15 +20,15 @@ export interface BrandConfig {
 }
 
 export const DEFAULT_BRAND_CONFIG: BrandConfig = {
-  brand_name: 'Kavayura Hampers',
-  brand_short_name: 'Kavayura',
-  brand_tagline: 'Artisan Handcrafted Hampers & Nationwide Luxury Gifting',
+  brand_name: 'Kawaiora Hampers',
+  brand_short_name: 'Kawaiora Hampers',
+  brand_tagline: 'Thoughtful hampers for life’s memorable moments.',
   logo_url: '/images/kawaiora-logo.png',
   logo_mobile_url: '/images/kawaiora-logo.png',
   favicon_url: '/images/kawaiora-logo.png',
-  support_email: 'support@kavayurahampers.com',
-  support_phone: '+91 98201 45821',
-  support_address: 'Mumbai, Maharashtra, India',
+  support_email: 'kawaioralive@gmail.com',
+  support_phone: '+91 98935 50915',
+  support_address: 'Prayagraj, Uttar Pradesh, India',
   primary_color: '#d97706',
   accent_color: '#e11d48',
   announcement_text: '🪔 A SEASON OF LOVE & LIGHT✨ | Spread Love, Share the Sparkle💫',

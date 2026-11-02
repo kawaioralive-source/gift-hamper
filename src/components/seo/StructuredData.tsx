@@ -23,7 +23,7 @@ export function ProductStructuredData({
   currency = 'INR',
   availability = 'InStock',
   sku,
-  brand = 'KawaiOra Artisan Hampers',
+  brand = 'Kawaiora Hampers',
   category,
   rating,
   reviewCount,
@@ -113,13 +113,13 @@ interface OrganizationStructuredDataProps {
 }
 
 export function OrganizationStructuredData({
-  name = 'KawaiOra Artisan Hampers',
-  url = 'https://kawaiora.com',
-  logo = 'https://kawaiora.com/logo.png',
+  name = 'Kawaiora Hampers',
+  url = 'https://www.kawaiora.in',
+  logo = 'https://www.kawaiora.in/images/kawaiora-logo.png',
   sameAs = [],
   contactPoint = [
     {
-      telephone: '+91-98765-43210',
+      telephone: '+91-98935-50915',
       contactType: 'customer service',
       availableLanguage: ['English', 'Hindi'],
     },
@@ -160,13 +160,13 @@ interface WebSiteStructuredDataProps {
 }
 
 export function WebSiteStructuredData({
-  name = 'KawaiOra Artisan Hampers',
-  url = 'https://kawaiora.com',
+  name = 'Kawaiora Hampers',
+  url = 'https://www.kawaiora.in',
   potentialAction = {
     '@type': 'SearchAction',
     target: {
       '@type': 'EntryPoint',
-      urlTemplate: 'https://kawaiora.com/search?q={search_term_string}',
+      urlTemplate: 'https://www.kawaiora.in/search?q={search_term_string}',
     },
     'query-input': 'required name=search_term_string',
   },
@@ -237,7 +237,7 @@ export function ArticleStructuredData({
   author,
   datePublished,
   dateModified,
-  publisher = { name: 'KawaiOra Artisan Hampers', logo: 'https://kawaiora.com/logo.png' },
+  publisher = { name: 'Kawaiora Hampers', logo: 'https://www.kawaiora.in/images/kawaiora-logo.png' },
   mainEntityOfPage,
 }: ArticleStructuredDataProps) {
   const structuredData = {

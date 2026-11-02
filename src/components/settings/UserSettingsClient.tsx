@@ -214,7 +214,7 @@ export function UserSettingsClient() {
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">Account Information</h2>
-            <p className="text-xs text-slate-500">Details tied to your KawaiOra profile</p>
+            <p className="text-xs text-slate-500">Details tied to your Kawaiora Hampers profile</p>
           </div>
         </div>
 

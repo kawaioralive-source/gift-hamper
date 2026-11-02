@@ -15,7 +15,7 @@ interface FaqItem {
 const FAQS: FaqItem[] = [
   {
     category: 'Personalization',
-    question: 'How do I personalize my MyKavayora gift hamper?',
+    question: 'How do I personalize my Kawaiora Hampers gift hamper?',
     answer:
       'You can easily personalize any hamper! Visit our interactive Custom Hamper Builder (/customize/new) to handpick artisanal items, select luxury ribbon colors, and add a personalized message. You can also add custom greetings or recipient notes during checkout for any pre-curated collection.',
   },
@@ -29,7 +29,7 @@ const FAQS: FaqItem[] = [
     category: 'Greeting Cards',
     question: 'Can I include a handwritten note or greeting card?',
     answer:
-      'Yes! Every MyKavayora luxury box includes a complimentary premium greeting card. Enter your heartfelt message at checkout or inside the custom builder, and our artisans will print or handwrite your note on thick 300 GSM textured cardstock.',
+      'Yes! Every Kawaiora Hampers luxury box includes a complimentary premium greeting card. Enter your heartfelt message at checkout or inside the custom builder, and our artisans will print or handwrite your note on thick 300 GSM textured cardstock.',
   },
   {
     category: 'Packaging Quality',
@@ -45,7 +45,7 @@ const FAQS: FaqItem[] = [
   },
   {
     category: 'Payments & Security',
-    question: 'Which payment methods are supported on MyKavayora?',
+    question: 'Which payment methods are supported by Kawaiora Hampers?',
     answer:
       'We accept all payment modes via our bank-grade encrypted Razorpay gateway: UPI (Google Pay, PhonePe, Paytm, BHIM), all major Credit & Debit Cards (Visa, Mastercard, RuPay, American Express), Net Banking, and convenient EMI options.',
   },
@@ -138,7 +138,7 @@ export function FaqSection() {
           </div>
           <div className="flex items-center gap-3 shrink-0">
             <a
-              href={`https://wa.me/919893550915?text=${encodeURIComponent('Hi Kavayura Hampers, I have a question regarding an order or custom hamper.')}`}
+              href={`https://wa.me/919893550915?text=${encodeURIComponent('Hi Kawaiora Hampers, I have a question regarding an order or custom hamper.')}`}
               target="_blank"
               rel="noreferrer"
             >

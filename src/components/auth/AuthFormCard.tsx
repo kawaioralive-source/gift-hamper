@@ -127,7 +127,7 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
         <div className="text-center mb-7">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">🪔 A SEASON OF LOVE &amp; LIGHT ✨</p>
           <h2 className="mt-2 font-serif text-2xl font-bold text-rose-950 dark:text-rose-100">
-            {brand.brand_name || 'Kavayura Hampers'}
+            {brand.brand_name || 'Kawaiora Hampers'}
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Spread Love, Share the Sparkle 💫</p>
         </div>
@@ -344,7 +344,7 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
               <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : mode === 'login' ? (
               <>
-                Sign In to {brand.brand_name || 'Kavayura Hampers'}
+                Sign In to {brand.brand_name || 'Kawaiora Hampers'}
                 <ArrowRight className="w-4 h-4" />
               </>
             ) : (

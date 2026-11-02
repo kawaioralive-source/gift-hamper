@@ -4,7 +4,7 @@ import { AdminDashboardClient } from '@/components/admin/AdminDashboardClient';
 
 export const metadata: Metadata = {
   title: 'Admin Dashboard',
-  description: 'KawaiOra Admin Dashboard',
+  description: 'Kawaiora Hampers Admin Dashboard',
 };
 
 export default function AdminDashboardPage() {

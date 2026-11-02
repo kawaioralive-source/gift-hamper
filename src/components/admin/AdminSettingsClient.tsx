@@ -76,20 +76,20 @@ export function AdminSettingsClient() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <Input
                   label="Store Name"
-                  placeholder="KawaiOra Artisan Hampers"
-                  defaultValue="KawaiOra Artisan Hampers"
+                  placeholder="Kawaiora Hampers"
+                  defaultValue="Kawaiora Hampers"
                 />
                 <Input
                   label="Store Email"
-                  placeholder="contact@kawaiora.com"
+                  placeholder="kawaioralive@gmail.com"
                   type="email"
-                  defaultValue="contact@kawaiora.com"
+                  defaultValue="kawaioralive@gmail.com"
                 />
               </div>
               <Input
                 label="Store Phone"
-                placeholder="+91 98765 43210"
-                defaultValue="+91 98765 43210"
+                placeholder="+91 98935 50915"
+                defaultValue="+91 98935 50915"
               />
               <Textarea
                 label="Store Description"
@@ -99,8 +99,8 @@ export function AdminSettingsClient() {
               />
               <Input
                 label="Store URL"
-                placeholder="https://kawaiora.com"
-                defaultValue="https://kawaiora.com"
+                placeholder="https://www.kawaiora.in"
+                defaultValue="https://www.kawaiora.in"
               />
             </div>
           </Card>
@@ -185,8 +185,8 @@ export function AdminSettingsClient() {
             <div className="space-y-4">
               <Input
                 label="Meta Title"
-                placeholder="KawaiOra Artisan Hampers - Premium Gift Hampers"
-                defaultValue="KawaiOra Artisan Hampers | Premium Gift Hampers for Every Occasion"
+                placeholder="Kawaiora Hampers - Premium Gift Hampers"
+                defaultValue="Kawaiora Hampers | Premium Gift Hampers for Every Occasion"
               />
               <Textarea
                 label="Meta Description"
@@ -503,8 +503,8 @@ export function AdminSettingsClient() {
                 </div>
               </div>
               <Textarea
-                placeholder="https://kawaiora.com, https://admin.kawaiora.com"
-                defaultValue="https://kawaiora.com"
+                placeholder="https://www.kawaiora.in, https://admin.kawaiora.in"
+                defaultValue="https://www.kawaiora.in"
                 rows={2}
               />
             </div>

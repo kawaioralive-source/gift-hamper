@@ -49,11 +49,8 @@ const socialLinks = [
 
 function FooterLinks({ title, links }: { title: string; links: string[][] }) {
   return (
-    <details className="group border-b border-white/15 pb-2 last:border-0 md:border-0 md:pb-0">
-      <summary className="cursor-pointer list-none py-2 font-semibold text-white marker:hidden md:cursor-default md:py-0 md:pb-3">
-        {title}
-        <span className="float-right text-white/80 transition group-open:rotate-180 md:hidden">⌄</span>
-      </summary>
+    <section className="border-b border-white/15 pb-3 last:border-0 md:border-0 md:pb-0">
+      <h2 className="py-2 font-semibold text-white md:py-0 md:pb-3">{title}</h2>
       <ul className="space-y-2 pb-2 text-sm md:pb-0">
         {links.map(([label, href]) => (
           <li key={href}>
@@ -63,24 +60,24 @@ function FooterLinks({ title, links }: { title: string; links: string[][] }) {
           </li>
         ))}
       </ul>
-    </details>
+    </section>
   );
 }
 
 export function Footer() {
   const { brand } = useBrand();
-  const email = brand.support_email || 'hello@kawaiora.com';
-  const phone = brand.support_phone || '+91 98765 43210';
-  const address = brand.support_address || 'Mumbai, Maharashtra, India';
+  const email = brand.support_email || 'kawaioralive@gmail.com';
+  const phone = brand.support_phone || '+91 98935 50915';
+  const address = brand.support_address || 'Prayagraj, Uttar Pradesh, India';
 
   return (
     <footer className="border-t border-emerald-900 bg-[#123A32] text-[#F7F4E9]">
       <div className="container-custom px-4 py-7 sm:py-8">
         <div className="grid gap-5 md:grid-cols-[1.5fr_repeat(3,1fr)] md:gap-8">
           <div className="space-y-3">
-            <Link href="/" aria-label={`${brand.brand_short_name || 'Kawaiora'} home`} className="inline-flex items-center">
+            <Link href="/" aria-label={`${brand.brand_short_name || 'Kawaiora Hampers'} home`} className="inline-flex items-center">
               <span className="inline-flex rounded-xl bg-white px-3 py-1.5">
-                <img src={brand.logo_url || '/images/kawaiora-logo.png'} alt={brand.brand_name || 'Kawaiora'} className="h-9 w-auto max-w-[180px] object-contain" />
+                <img src={brand.logo_url || '/images/kawaiora-logo.png'} alt={brand.brand_name || 'Kawaiora Hampers'} className="h-9 w-auto max-w-[180px] object-contain" />
               </span>
             </Link>
             <p className="max-w-xs text-sm leading-5 text-emerald-50/90">
@@ -105,7 +102,7 @@ export function Footer() {
         </div>
 
         <div className="mt-4 flex flex-col gap-2 border-t border-white/20 pt-3 text-xs text-emerald-50/85 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} {brand.brand_name || 'Kawaiora'}. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {brand.brand_name || 'Kawaiora Hampers'}. All rights reserved.</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <Link href="/privacy" className="hover:text-white">Privacy</Link>
             <Link href="/terms" className="hover:text-white">Terms</Link>

@@ -83,7 +83,7 @@ export async function sendSmtpMail(message: MailMessage) {
     await command(`RCPT TO:<${message.to}>`, '250');
     await command('DATA', '354');
 
-    const fromName = (process.env.SMTP_FROM_NAME || 'Kawaiora Corporate Gifting').replace(/[\r\n"<>]/g, '').trim();
+    const fromName = (process.env.SMTP_FROM_NAME || 'Kawaiora Hampers').replace(/[\r\n"<>]/g, '').trim();
     const body = Buffer.from(message.text, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n');
     const mail = [
       `From: "${fromName}" <${username}>`,

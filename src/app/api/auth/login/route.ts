@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       const authUser = {
         id: '1',
         email: lowerEmail,
-        name: 'Kavayura Administrator',
+        name: 'Kawaiora Hampers Administrator',
         role: 'admin' as const,
         phone: '+919876543210',
         phone_verified: true,

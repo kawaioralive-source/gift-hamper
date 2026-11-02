@@ -30,7 +30,7 @@ function formatCustomItems(items: any[]) {
       id: 'pkg-1',
       name: 'Signature Botanical Ribbon & Wax Seal',
       slug: 'signature-ribbon-seal',
-      description: 'Hand-tied satin ribbon with KawaiOra golden wax emblem',
+      description: 'Hand-tied satin ribbon with Kawaiora Hampers golden wax emblem',
       category: 'packaging' as const,
       price: 299,
       cost_price: null,

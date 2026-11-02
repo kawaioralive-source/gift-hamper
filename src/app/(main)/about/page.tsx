@@ -3,14 +3,14 @@ import { Card } from '@/components/ui/Card';
 
 export const metadata: Metadata = {
   title: 'About Us',
-  description: 'Learn about KawaiOra Artisan Hampers and our mission to craft unforgettable gift experiences.',
+  description: 'Learn about Kawaiora Hampers and our mission to craft unforgettable gift experiences.',
 };
 
 export default function AboutPage() {
   return (
     <div className="container-custom py-16 space-y-8">
       <div className="max-w-3xl mx-auto text-center space-y-4">
-        <h1 className="text-4xl font-bold font-display gold-gradient-text">About KawaiOra</h1>
+        <h1 className="text-4xl font-bold font-display gold-gradient-text">About Kawaiora Hampers</h1>
         <p className="text-lg text-slate-600 dark:text-slate-300">
           Crafting bespoke luxury hampers and personalized gift boxes for life's unforgettable moments.
         </p>

@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
         sendSmtpMail({
           to: validated.email,
           subject: `Corporate gifting inquiry received · ${referenceCode}`,
-          text: `Hello ${validated.contact_person},\n\n${publicFollowUpMessage(referenceCode, true)}\n\nWe have recorded your request and will contact you about the details.\n\n${inquiryDetails}\n\nKawaiora Corporate Gifting`,
+          text: `Hello ${validated.contact_person},\n\n${publicFollowUpMessage(referenceCode, true)}\n\nWe have recorded your request and will contact you about the details.\n\n${inquiryDetails}\n\nKawaiora Hampers`,
         }),
         notificationAddress
           ? sendSmtpMail({ to: notificationAddress, subject: `New corporate inquiry · ${referenceCode}`, text: inquiryDetails })
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
     }
     console.error('Corporate inquiry error:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to submit inquiry. Please try again or email corporate@kawaiora.com' },
+      { success: false, error: 'Failed to submit inquiry. Please try again or email kawaioralive@gmail.com' },
       { status: 500 }
     );
   }
@@ -175,7 +175,7 @@ export async function PATCH(request: NextRequest) {
         statusEmailSent = await sendSmtpMail({
           to: data.email,
           subject: `Corporate gifting inquiry update · ${data.reference_code}`,
-          text: `Hello ${data.contact_person},\n\nThe status of your corporate gifting inquiry ${data.reference_code} is now: ${statusLabels[status]}. Our team will follow up with you about the next steps.\n\nKawaiora Corporate Gifting`,
+          text: `Hello ${data.contact_person},\n\nThe status of your corporate gifting inquiry ${data.reference_code} is now: ${statusLabels[status]}. Our team will follow up with you about the next steps.\n\nKawaiora Hampers`,
         });
       } catch {
         console.error('Corporate status email delivery failed.');
