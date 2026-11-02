@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Heart, PenTool, Image, Palette, Gift, Sparkles, ArrowRight } from 'lucide-react';
+import { PenTool, Image, Palette, Gift, Sparkles, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 
@@ -34,22 +34,69 @@ const PERSONALIZATION_OPTIONS = [
 
 export function PersonalizedGifting() {
   return (
-    <section className="py-16 lg:py-24 px-4 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-900">
+    <section className="py-16 lg:py-24 px-4 sm:px-6 lg:px-8 bg-gradient-to-b from-[#fff9f6] via-white to-[#fff9f6] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
       <div className="container-custom">
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-semibold mb-4">
-            <Sparkles className="w-4 h-4" />
-            Make It Personal
+        <div className="grid grid-cols-1 lg:grid-cols-[0.92fr_1.08fr] gap-8 lg:gap-14 items-center mb-14 lg:mb-20">
+          <div className="order-2 lg:order-1 max-w-xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200 text-xs font-bold mb-5">
+              <Sparkles className="w-4 h-4" />
+              BUILD YOUR OWN HAMPER
+            </div>
+            <h2 className="text-4xl sm:text-5xl font-extrabold leading-[1.08] text-slate-950 dark:text-white font-serif">
+              Make it theirs.
+              <span className="block text-rose-700 dark:text-rose-300">Make it memorable.</span>
+            </h2>
+            <p className="text-slate-700 dark:text-slate-300 text-base sm:text-lg mt-5 max-w-lg">
+              Choose the treats, add a personal message, and finish with thoughtful details. Your hamper comes together one lovely choice at a time.
+            </p>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mt-7">
+              <Link href="/customize/new">
+                <Button size="xl" leftIcon={<Sparkles className="w-5 h-5" />}>
+                  Start Building My Hamper
+                </Button>
+              </Link>
+              <Link href="/shop">
+                <Button variant="outline" size="xl">
+                  Browse Hampers
+                </Button>
+              </Link>
+            </div>
+            <p className="mt-4 text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+              PICK YOUR FAVOURITES <span className="mx-1 text-rose-400">·</span> ADD A NOTE <span className="mx-1 text-rose-400">·</span> SEND SOME JOY
+            </p>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white font-serif">
-            Create Truly Unique<br />
-            <span className="gold-gradient-text">Personalized Gifts</span>
-          </h2>
-          <p className="text-slate-600 dark:text-slate-400 text-base mt-3 max-w-lg mx-auto">
-            Transform any hamper into a one-of-a-kind keepsake with custom messages, photos, names, and themed packaging.
-          </p>
+
+          <Link
+            href="/customize/new"
+            aria-label="Click to start building a personalized gift hamper"
+            className="order-1 lg:order-2 group relative isolate block min-h-[280px] sm:min-h-[380px] lg:min-h-[440px] overflow-hidden rounded-[2rem] border border-rose-100 dark:border-slate-700 bg-rose-50 shadow-[0_24px_70px_rgba(136,19,55,0.18)]"
+          >
+            <img
+              src="/images/luxury-cart.png"
+              alt="A selection of luxury gifts and hampers ready to personalize"
+              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.04]"
+              loading="lazy"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/10 to-transparent" />
+            <span className="absolute left-5 top-5 rounded-full border border-white/60 bg-white/95 px-3 py-1.5 text-[10px] font-extrabold tracking-[0.16em] text-rose-800 shadow-lg sm:left-7 sm:top-7 sm:text-xs">
+              CURATED BY YOU
+            </span>
+            <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4 text-white sm:inset-x-7 sm:bottom-7">
+              <div>
+                <p className="text-[10px] font-bold tracking-[0.22em] text-rose-100 sm:text-xs">A LITTLE BOX FULL OF LOVE</p>
+                <h3 className="mt-1 text-2xl font-extrabold sm:text-3xl">Your gift, your way.</h3>
+              </div>
+              <span className="mb-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-rose-700 shadow-xl transition-transform group-hover:translate-x-1 sm:h-12 sm:w-12">
+                <ArrowRight className="h-5 w-5" />
+              </span>
+            </div>
+          </Link>
         </div>
 
+        <div className="mb-7 text-center">
+          <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white font-serif">Add the finishing touches</h3>
+          <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400">Make every part of the gift feel personal.</p>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 mb-16">
           {PERSONALIZATION_OPTIONS.map((option, index) => (
             <div
@@ -76,28 +123,6 @@ export function PersonalizedGifting() {
           ))}
         </div>
 
-        <div className="glass-panel p-8 lg:p-12 rounded-3xl border border-slate-200 dark:border-slate-800 text-center">
-          <div className="max-w-2xl mx-auto">
-            <h3 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mb-4">
-              Ready to Create Your Perfect Gift?
-            </h3>
-            <p className="text-slate-600 dark:text-slate-400 mb-8">
-              Use our intuitive Custom Hamper Builder to design a gift that speaks from the heart.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/customize/new">
-                <Button size="xl" leftIcon={<Sparkles className="w-5 h-5" />}>
-                  Start Building Now
-                </Button>
-              </Link>
-              <Link href="/shop">
-                <Button variant="outline" size="xl">
-                  Browse Ready-Made Hampers
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
   );
