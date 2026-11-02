@@ -72,16 +72,35 @@ export async function GET() {
     // after the current theme defaults have loaded.
     siteConfig = mergeSiteImagesConfig(DEFAULT_SITE_IMAGES, siteConfig);
 
-    return NextResponse.json({
+    // Homepage circles may have been saved as manual links before a product was
+    // deleted. Only keep product links that still resolve to an active record.
+    const { data: activeProducts } = await supabase
+      .from('products')
+      .select('id, slug')
+      .eq('is_active', true);
+    const activeProductIds = new Set((activeProducts || []).map((product) => String(product.id)));
+    const activeProductSlugs = new Set((activeProducts || []).map((product) => String(product.slug)));
+    siteConfig.circular_products.items = siteConfig.circular_products.items.filter((item) => {
+      const path = String(item.href || '').split(/[?#]/, 1)[0].replace(/\/+$/, '');
+      if (!path.startsWith('/products/')) return true;
+      const slug = path.slice('/products/'.length);
+      return activeProductSlugs.has(slug) || activeProductIds.has(String(item.id));
+    });
+
+    const response = NextResponse.json({
       success: true,
       data: siteConfig,
     });
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    return response;
   } catch (error) {
     console.error('Error fetching site images:', error);
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       data: DEFAULT_SITE_IMAGES,
     });
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    return response;
   }
 }
 

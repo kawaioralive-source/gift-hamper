@@ -79,7 +79,9 @@ export function Footer() {
         <div className="grid gap-5 md:grid-cols-[1.5fr_repeat(3,1fr)] md:gap-8">
           <div className="space-y-3">
             <Link href="/" aria-label={`${brand.brand_short_name || 'Kawaiora'} home`} className="inline-flex items-center">
-              <img src={brand.logo_url || '/images/kawaiora-logo.png'} alt={brand.brand_name || 'Kawaiora'} className="h-9 w-auto max-w-[180px] object-contain" />
+              <span className="inline-flex rounded-xl bg-white px-3 py-1.5">
+                <img src={brand.logo_url || '/images/kawaiora-logo.png'} alt={brand.brand_name || 'Kawaiora'} className="h-9 w-auto max-w-[180px] object-contain" />
+              </span>
             </Link>
             <p className="max-w-xs text-sm leading-5 text-emerald-50/90">
               {brand.brand_tagline || "Thoughtful hampers for life's memorable moments."}

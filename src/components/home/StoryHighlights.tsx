@@ -15,89 +15,34 @@ interface StoryItem {
   highlight?: boolean;
 }
 
-const SALTY_CIRCULAR_STORIES: StoryItem[] = [
-  {
-    id: 'spooky-builder',
-    name: '🪄 Build a Box',
-    image: 'https://images.unsplash.com/photo-1513885535751-8b9238bd48?auto=format&fit=crop&w=250&q=80',
-    href: '/customize/new',
-    tag: 'CUSTOM',
-    highlight: true,
-  },
-  {
-    id: 'grand-royal',
-    name: 'Royal Keepsakes',
-    image: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=250&q=80',
-    href: '/products/grand-royal-celebration',
-    tag: '👑 BESTSELLER',
-    price: 14999,
-  },
-  {
-    id: 'artisan-truffles',
-    name: 'Belgian Truffles',
-    image: 'https://images.unsplash.com/photo-1513201099705-a9746e1e201f?auto=format&fit=crop&w=250&q=80',
-    href: '/products/artisanal-chocolate-wine',
-    tag: '🍫 GOURMET',
-    price: 11950,
-  },
-  {
-    id: 'under-999',
-    name: 'Under ₹999',
-    image: 'https://images.unsplash.com/photo-1548907040-4baa42d10919?auto=format&fit=crop&w=250&q=80',
-    href: '/shop?price=0-1000',
-    tag: '⚡ VALUE',
-  },
-  {
-    id: 'birthday-treats',
-    name: 'Birthday Crates',
-    image: 'https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&fit=crop&w=250&q=80',
-    href: '/products/sweet-birthday-basket',
-    tag: '🎉 CELEBRATE',
-    price: 7999,
-  },
-  {
-    id: 'anniversary-luxe',
-    name: 'Anniversary Luxe',
-    image: 'https://images.unsplash.com/photo-1512909006721-3d6018887383?auto=format&fit=crop&w=250&q=80',
-    href: '/shop?occasion=anniversary',
-    tag: '💍 COUPLES',
-    price: 8999,
-  },
-  {
-    id: 'executive-crate',
-    name: 'Corporate VIP',
-    image: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=250&q=80',
-    href: '/products/executive-corporate-crate',
-    tag: '💼 VIP',
-    price: 18900,
-  },
-  {
-    id: 'zen-spa',
-    name: 'Spa & Wellness',
-    image: 'https://images.unsplash.com/photo-1608256246200-53e635b5b65f?auto=format&fit=crop&w=250&q=80',
-    href: '/products/zen-wellness-spa',
-    tag: '🕯️ RELAX',
-    price: 9500,
-  },
-  {
-    id: 'festival-treats',
-    name: 'Festive Delights',
-    image: 'https://images.unsplash.com/photo-1543589077-47d51b3d4671?auto=format&fit=crop&w=250&q=80',
-    href: '/products/festival-sunshine-treats',
-    tag: '✨ SPECIAL',
-    price: 8550,
-  },
-  {
-    id: 'view-all',
-    name: 'All Hampers',
-    image: 'https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=250&q=80',
-    href: '/shop',
-    tag: '🎁 EXPLORE',
-  },
-];
+const BUILDER_STORY: StoryItem = {
+  id: 'custom-builder-pill',
+  name: '🪄 Build a Box',
+  image: 'https://images.unsplash.com/photo-1513885535751-8b9238bd48?auto=format&fit=crop&w=250&q=80',
+  href: '/customize/new',
+  tag: 'CUSTOM',
+  highlight: true,
+};
+
+const FALLBACK_CIRCULAR_STORIES: StoryItem[] = [BUILDER_STORY];
+
+function isAvailableProduct(product: any) {
+  const inactiveStatuses = new Set(['inactive', 'deleted', 'archived', 'draft']);
+  const activeValue = String(product?.is_active ?? '').toLowerCase();
+  const status = String(product?.status ?? '').toLowerCase();
+  return activeValue !== 'false' && activeValue !== '0' && !inactiveStatuses.has(status);
+}
+
+function productImage(product: any) {
+  return product.image || product.images?.[0] || BUILDER_STORY.image;
+}
+
+function isLegacySeasonCopy(value: unknown) {
+  return /halloween|spooky|witch|gothic|haunt|pumpkin/i.test(String(value || ''));
+}
 
 export function StoryHighlights() {
-  const [items, setItems] = useState<StoryItem[]>(SALTY_CIRCULAR_STORIES);
+  const [items, setItems] = useState<StoryItem[]>(FALLBACK_CIRCULAR_STORIES);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
@@ -118,55 +63,72 @@ export function StoryHighlights() {
           }
         }
 
+        const pJson = prodRes.ok ? await prodRes.json() : null;
+        const liveProducts = Array.isArray(pJson?.data)
+          ? pJson.data.filter(isAvailableProduct)
+          : [];
+        const productById = new Map<string, any>(liveProducts.map((product: any): [string, any] => [String(product.id), product]));
+        const productBySlug = new Map<string, any>(liveProducts.map((product: any): [string, any] => [String(product.slug), product]));
+
         if (
           customConfig &&
           !customConfig.use_live_products &&
-          Array.isArray(customConfig.items) &&
-          customConfig.items.length > 0
+          Array.isArray(customConfig.items)
         ) {
-          setItems(
-            customConfig.items.map((it: any) => ({
-              id: it.id,
-              name: it.name,
-              image: it.image_url,
-              href: it.href,
-              tag: it.tag,
-            }))
-          );
-          return;
-        }
+          const configuredItems = customConfig.items.flatMap((item: any, index: number) => {
+            const href = String(item.href || '');
+            const path = href.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+            const isProductLink = path.startsWith('/products/');
+            const productSlug = isProductLink ? path.slice('/products/'.length) : '';
+            const product = isProductLink
+              ? productBySlug.get(productSlug) || productById.get(String(item.id))
+              : null;
 
-        if (prodRes.ok) {
-          const pJson = await prodRes.json();
-          if (pJson.success && Array.isArray(pJson.data) && pJson.data.length > 0) {
-            const tags = ['👑 ROYAL', '🍫 GOURMET', '🎉 BIRTHDAY', '💍 ANNIVERSARY', '⭐ TOP', '✨ LUXE'];
-            const liveItems: StoryItem[] = pJson.data.slice(0, 9).map((prod: any, idx: number) => ({
-              id: String(prod.id),
-              name: prod.name,
-              image:
-                prod.image ||
-                prod.images?.[0] ||
-                'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=250&q=80',
-              href: `/products/${prod.slug}`,
-              tag: idx === 0 ? '👑 BESTSELLER' : tags[idx % tags.length],
-              price: prod.price,
-            }));
+            if (isProductLink && !product) return [];
+            if (!href.startsWith('/')) return [];
 
-            // Prepend Custom Builder story circle
-            liveItems.unshift({
-              id: 'custom-builder-pill',
-              name: '🪄 Build a Box',
-              image: 'https://images.unsplash.com/photo-1513885535751-8b9238bd48?auto=format&fit=crop&w=250&q=80',
-              href: '/customize/new',
-              tag: 'CUSTOM',
-              highlight: true,
-            });
+            if (product) {
+              return [{
+                id: String(product.id),
+                name: product.name || item.name,
+                image: item.image_url || productImage(product),
+                href: `/products/${product.slug}`,
+                tag: isLegacySeasonCopy(item.tag) ? 'DIWALI FAVOURITE' : item.tag,
+                price: Number(product.price) || undefined,
+              }];
+            }
 
-            setItems(liveItems);
+            const isBuilderLink = path === '/customize/new';
+            const hasLegacyCopy = isLegacySeasonCopy(`${item.name || ''} ${item.tag || ''}`);
+            return [{
+              id: String(item.id || `configured-${index}`),
+              name: isBuilderLink ? BUILDER_STORY.name : hasLegacyCopy ? 'Festive Favourites' : item.name,
+              image: isBuilderLink ? BUILDER_STORY.image : item.image_url || BUILDER_STORY.image,
+              href,
+              tag: isBuilderLink ? BUILDER_STORY.tag : hasLegacyCopy ? 'DIWALI' : item.tag,
+            }];
+          });
+
+          if (configuredItems.length > 0) {
+            setItems(configuredItems);
+            return;
           }
         }
+
+        const tags = ['👑 ROYAL', '🍫 GOURMET', '🎉 CELEBRATE', '💍 ANNIVERSARY', '⭐ FAVOURITE', '✨ LUXE'];
+        const liveItems: StoryItem[] = liveProducts.slice(0, 9).map((product: any, index: number) => ({
+          id: String(product.id),
+          name: product.name,
+          image: productImage(product),
+          href: `/products/${product.slug}`,
+          tag: index === 0 ? '👑 BESTSELLER' : tags[index % tags.length],
+          price: Number(product.price) || undefined,
+        }));
+
+        setItems([BUILDER_STORY, ...liveItems]);
       } catch (e) {
-        console.warn('Using baseline circular stories', e);
+        setItems(FALLBACK_CIRCULAR_STORIES);
+        console.warn('Could not load current circular products');
       }
     }
 

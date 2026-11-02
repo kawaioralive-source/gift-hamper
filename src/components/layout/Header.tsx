@@ -340,7 +340,7 @@ export function Header() {
               className="flex items-center shrink-0 group"
               aria-label={`${brand.brand_short_name || 'Kavayura Hampers'} Home`}
             >
-              <div className="h-12 sm:h-14 px-2.5 sm:px-3 py-1 bg-[#F7F4E9] rounded-xl sm:rounded-2xl flex items-center justify-center transition group-hover:scale-105">
+              <div className="h-12 sm:h-14 px-2.5 sm:px-3 py-1 bg-white rounded-xl sm:rounded-2xl flex items-center justify-center transition group-hover:scale-105">
                 <picture>
                   <source media="(max-width: 1023px)" srcSet={siteImages.header.logo_mobile_url || siteImages.header.logo_url} />
                   <img
@@ -726,7 +726,7 @@ export function Header() {
             {/* Drawer Header */}
             <div className="shrink-0 p-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pt-[calc(env(safe-area-inset-top,0px)+1rem)]">
               <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2">
-                <div className="h-10 px-2.5 py-1 bg-[#F7F4E9] rounded-xl flex items-center justify-center">
+                <div className="h-10 px-2.5 py-1 bg-white rounded-xl flex items-center justify-center">
                   <img
                     src={siteImages.header.logo_mobile_url || siteImages.header.logo_url || brand.logo_url || '/images/kawaiora-logo.png'}
                     alt={brand.brand_name || 'Kavayura Hampers'}

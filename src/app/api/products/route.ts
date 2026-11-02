@@ -5,6 +5,13 @@ import { ProductFilters } from '@/types';
 
 export const dynamic = 'force-dynamic';
 
+function isProductAvailable(product: any) {
+  const activeValue = product?.is_active;
+  const active = activeValue == null || activeValue === true || activeValue === 1 || activeValue === '1' || activeValue === 'true';
+  const status = String(product?.status ?? '').toLowerCase();
+  return active && (!status || status === 'active' || status === 'published');
+}
+
 function formatProductRow(p: any) {
   const rawPrice = p.price != null && !isNaN(Number(p.price)) ? Number(p.price) : 999;
   const rawOriginalPrice = p.original_price != null && !isNaN(Number(p.original_price)) ? Number(p.original_price) : (p.compare_at_price != null && !isNaN(Number(p.compare_at_price)) ? Number(p.compare_at_price) : null);
@@ -51,8 +58,8 @@ function formatProductRow(p: any) {
     stock_quantity: p.stock ?? p.stock_quantity ?? 25,
     low_stock_threshold: p.low_stock_threshold || 5,
     sku: p.sku || `HAMPER-${p.id}`,
-    is_active: true,
-    status: 'active',
+    is_active: isProductAvailable(p),
+    status: p.status || (isProductAvailable(p) ? 'active' : 'inactive'),
     is_featured: true,
     is_bestseller: p.tag === 'Bestseller' || p.is_bestseller === true,
     is_customizable: true,
@@ -93,7 +100,7 @@ export async function GET(request: NextRequest) {
   // 1. Try Supabase first
   try {
     const supabase = createClient();
-    let query = supabase.from('products').select('*', { count: 'exact' });
+    let query = supabase.from('products').select('*', { count: 'exact' }).eq('is_active', true);
 
     if (filters.category) {
       const cleanCat = filters.category.trim();
@@ -111,7 +118,7 @@ export async function GET(request: NextRequest) {
     const { data: rawProducts, error, count } = await query;
 
     if (!error && Array.isArray(rawProducts)) {
-      let formattedProducts = rawProducts.map(formatProductRow);
+      let formattedProducts = rawProducts.filter(isProductAvailable).map(formatProductRow);
 
       if (filters.min_price !== undefined) {
         formattedProducts = formattedProducts.filter(p => p.price >= filters.min_price!);
@@ -169,7 +176,7 @@ export async function GET(request: NextRequest) {
     }
 
     const sqliteProducts = await querySqlite(sqliteQuery, params);
-    let formattedProducts = sqliteProducts.map(formatProductRow);
+    let formattedProducts = sqliteProducts.filter(isProductAvailable).map(formatProductRow);
 
     if (filters.min_price !== undefined) {
       formattedProducts = formattedProducts.filter(p => p.price >= filters.min_price!);

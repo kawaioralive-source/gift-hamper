@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
@@ -6,6 +7,50 @@ import { getSessionUser } from '@/lib/auth';
 import { isSupabaseAdminOffline } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
+
+async function removeProductFromHomepageCircles(supabase: any, productId: string, productSlug: string) {
+  try {
+    const { data: homeConfig, error } = await supabase
+      .from('homepage_config')
+      .select('id, site_images_data, updated_at')
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !homeConfig?.id || !homeConfig.updated_at) return 0;
+
+    const stored = typeof homeConfig.site_images_data === 'string'
+      ? JSON.parse(homeConfig.site_images_data)
+      : homeConfig.site_images_data;
+    const circles = stored?.circular_products;
+    if (!Array.isArray(circles?.items)) return 0;
+
+    const remainingItems = circles.items.filter((item: any) => {
+      const path = String(item.href || '').split(/[?#]/, 1)[0].replace(/\/+$/, '');
+      const linkedSlug = path.startsWith('/products/') ? path.slice('/products/'.length) : '';
+      return String(item.id) !== productId && (!productSlug || linkedSlug !== productSlug);
+    });
+    const removedCount = circles.items.length - remainingItems.length;
+    if (!removedCount) return 0;
+
+    const { data: updatedConfig, error: updateError } = await supabase
+      .from('homepage_config')
+      .update({
+        site_images_data: {
+          ...stored,
+          circular_products: { ...circles, items: remainingItems },
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', homeConfig.id)
+      .eq('updated_at', homeConfig.updated_at)
+      .select('id')
+      .maybeSingle();
+
+    return updateError || !updatedConfig ? 0 : removedCount;
+  } catch {
+    return 0;
+  }
+}
 
 function formatProductDetailAdmin(p: any) {
   const rawPrice = p.price != null && !isNaN(Number(p.price)) ? Number(p.price) : 999;
@@ -246,10 +291,15 @@ export async function DELETE(
       const supabase = createAdminClient();
       let query = supabase.from('products').delete();
       query = numericId === null ? query.eq('slug', id) : query.eq('id', numericId);
-      const { data, error } = await query.select('id').maybeSingle();
+      const { data, error } = await query.select('id, slug').maybeSingle();
       if (error) throw error;
       if (!data) return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
+      await removeProductFromHomepageCircles(supabase, String(data.id), String(data.slug || ''));
     }
+
+    revalidatePath('/');
+    revalidatePath('/shop');
+    revalidatePath('/products/[slug]', 'page');
 
     const response = NextResponse.json({
       success: true,
