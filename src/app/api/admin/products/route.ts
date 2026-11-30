@@ -55,13 +55,17 @@ function formatProductRowAdmin(p: any) {
   };
 }
 
-async function getSqliteProducts(search?: string | null) {
+async function getSqliteProducts(search?: string | null, lowStock?: boolean) {
   let sqliteQuery = `SELECT * FROM products WHERE 1=1`;
   const params: any[] = [];
 
   if (search) {
     sqliteQuery += ` AND (name LIKE ? OR description LIKE ?)`;
     params.push(`%${search}%`, `%${search}%`);
+  }
+
+  if (lowStock) {
+    sqliteQuery += ` AND stock <= 10`;
   }
 
   const sqliteProducts = await querySqlite(sqliteQuery, params);
@@ -81,6 +85,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search');
+    const lowStock = searchParams.get('low_stock') === 'true';
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '20');
 
@@ -92,6 +97,10 @@ export async function GET(request: NextRequest) {
         .select('*', { count: 'exact' })
         .order('id', { ascending: false })
         .range((page - 1) * limit, page * limit - 1);
+
+      if (lowStock) {
+        query = query.lte('stock', 10);
+      }
 
       if (search) {
         query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
@@ -116,7 +125,7 @@ export async function GET(request: NextRequest) {
       // Supabase failed, fall through to SQLite
     }
 
-    const formattedProducts = await getSqliteProducts(search);
+    const formattedProducts = await getSqliteProducts(search, lowStock);
     return NextResponse.json({
       success: true,
       data: formattedProducts,

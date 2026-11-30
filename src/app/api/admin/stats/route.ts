@@ -16,17 +16,18 @@ async function getSqliteStats() {
     return sum + (raw < 500 ? raw * 100 : raw);
   }, 0);
 
-  const avgOrderSq = sqliteOrders.length > 0 ? totalRevenueSq / sqliteOrders.length : 0;
+  const orderCount = sqliteOrders.length;
+  const avgOrderSq = orderCount > 0 ? totalRevenueSq / orderCount : 0;
 
   return {
     total_revenue: Math.round(totalRevenueSq || 0),
-    total_orders: sqliteOrders.length || 0,
-    total_customers: sqliteUsers.length || 0,
+    total_orders: orderCount,
+    total_customers: orderCount > 0 ? sqliteUsers.length : 0,
     total_products: sqliteProducts.length || 0,
     pending_orders: sqliteOrders.filter((o: any) => String(o.order_status).toLowerCase().includes('pending') || String(o.order_status).toLowerCase().includes('process')).length || 0,
     low_stock_products: sqliteProducts.filter((p: any) => p.stock <= 10).length || 0,
     avg_order_value: Math.round(avgOrderSq || 0),
-    conversion_rate: sqliteOrders.length > 0 ? 3.8 : 0,
+    conversion_rate: orderCount > 0 ? 3.8 : 0,
   };
 }
 
@@ -70,7 +71,8 @@ export async function GET(request: NextRequest) {
           .gte('created_at', startDateISO),
         supabase
           .from('users')
-          .select('id', { count: 'exact', head: true }),
+          .select('id', { count: 'exact', head: true })
+          .eq('role', 'user'),
         supabase
           .from('products')
           .select('id', { count: 'exact', head: true })
@@ -95,7 +97,7 @@ export async function GET(request: NextRequest) {
           data: {
             total_revenue: totalRevenue,
             total_orders: orderCount,
-            total_customers: totalCustomersRes.count || 0,
+            total_customers: orderCount > 0 ? (totalCustomersRes.count || 0) : 0,
             total_products: totalProductsRes.count || 0,
             pending_orders: pendingOrdersRes.count || 0,
             low_stock_products: lowStockRes.count || 0,
