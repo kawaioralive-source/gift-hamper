@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 function formatOrderRow(o: any) {
   const normalizedAmount = Number(o.total_amount) || 0;
   const orderStatus = (o.order_status || 'confirmed').toLowerCase();
-  const pStatus = o.payment_status || 'pending';
+  const pStatus = (o.payment_status || 'pending').toLowerCase();
 
   return {
     id: String(o.id),
@@ -24,8 +24,10 @@ function formatOrderRow(o: any) {
     packaging_amount: Number(o.packaging_amount) || 0,
     order_status: orderStatus,
     payment_status: pStatus,
+    payment_method: o.payment_method || null,
     customer_name: o.customer_name || 'Customer',
     customer_email: o.customer_email || '',
+    customer_phone: o.customer_phone || '',
     tracking_number: o.tracking_number || null,
     tracking_url: o.tracking_url || null,
     profiles: {
@@ -34,6 +36,20 @@ function formatOrderRow(o: any) {
       avatar_url: null,
     },
   };
+}
+
+function getOrderSortConfig(sort: string): { column: 'created_at' | 'total_amount'; ascending: boolean } {
+  switch (sort) {
+    case 'created_at.asc':
+      return { column: 'created_at', ascending: true };
+    case 'total_amount.desc':
+      return { column: 'total_amount', ascending: false };
+    case 'total_amount.asc':
+      return { column: 'total_amount', ascending: true };
+    case 'created_at.desc':
+    default:
+      return { column: 'created_at', ascending: false };
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -48,9 +64,13 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '20');
-    const search = searchParams.get('search');
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20') || 20));
+    const search = searchParams.get('search')?.trim() || '';
+    const status = searchParams.get('status')?.trim().toLowerCase() || '';
+    const paymentStatus = searchParams.get('payment_status')?.trim().toLowerCase() || '';
+    const sort = searchParams.get('sort')?.trim() || 'created_at.desc';
+    const { column, ascending } = getOrderSortConfig(sort);
 
     if (isSupabaseOffline()) {
       let where = '1=1';
@@ -59,9 +79,18 @@ export async function GET(request: NextRequest) {
         where += ' AND (order_number LIKE ? OR customer_name LIKE ? OR customer_email LIKE ?)';
         params.push(`%${search}%`, `%${search}%`, `%${search}%`);
       }
+      if (status) {
+        where += ' AND LOWER(order_status) = ?';
+        params.push(status);
+      }
+      if (paymentStatus) {
+        where += ' AND LOWER(payment_status) = ?';
+        params.push(paymentStatus);
+      }
+      const orderClause = `${column} ${ascending ? 'ASC' : 'DESC'}`;
       const countRows = await querySqlite<{ total: number }>(`SELECT COUNT(*) AS total FROM orders WHERE ${where}`, params);
       const orders = await querySqlite(
-        `SELECT * FROM orders WHERE ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+        `SELECT * FROM orders WHERE ${where} ORDER BY ${orderClause} LIMIT ? OFFSET ?`,
         [...params, limit, (page - 1) * limit]
       );
       const total = Number(countRows[0]?.total) || 0;
@@ -77,27 +106,36 @@ export async function GET(request: NextRequest) {
       let query = supabase
         .from('orders')
         .select('*', { count: 'exact' })
-        .order('id', { ascending: false })
+        .order(column, { ascending })
         .range((page - 1) * limit, page * limit - 1);
 
       if (search) {
         const safeSearch = search.replace(/[^A-Za-z0-9@._ -]/g, '').trim();
         if (safeSearch) query = query.or(`order_number.ilike.%${safeSearch}%,customer_name.ilike.%${safeSearch}%,customer_email.ilike.%${safeSearch}%`);
       }
+      if (status) {
+        query = query.eq('order_status', status);
+      }
+      if (paymentStatus) {
+        query = query.eq('payment_status', paymentStatus);
+      }
 
       const { data: orders, error, count } = await query;
       if (error) throw error;
       if (orders) {
-        return NextResponse.json({
+        const total = count != null ? count : orders.length;
+        const response = NextResponse.json({
           success: true,
           data: orders.map(formatOrderRow),
           pagination: {
             page,
             limit,
-            total: count || orders.length,
-            total_pages: Math.ceil((count || orders.length) / limit) || 1,
+            total,
+            total_pages: Math.ceil(total / limit) || 1,
           },
         });
+        response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        return response;
       }
     } catch (error) {
       console.error('Admin orders query failed:', error);

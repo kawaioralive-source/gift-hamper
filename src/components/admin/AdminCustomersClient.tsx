@@ -97,6 +97,7 @@ export function AdminCustomersClient() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, total_pages: 0 });
+  const [summary, setSummary] = useState<{ customers_count: number; admins_count: number; total_accounts: number } | null>(null);
   const [filters, setFilters] = useState({
     search: '',
     role: '',
@@ -154,12 +155,13 @@ export function AdminCustomersClient() {
         ...(filters.status && { status: filters.status }),
       });
 
-      const response = await fetch(`/api/admin/customers?${params}`);
+      const response = await fetch(`/api/admin/customers?${params}`, { cache: 'no-store' });
       if (response.ok) {
         const data = await response.json();
         if (data.success) {
           setCustomers(data.data);
           setPagination(prev => ({ ...prev, ...data.pagination }));
+          if (data.summary) setSummary(data.summary);
         }
       }
     } catch (error) {
@@ -249,6 +251,11 @@ export function AdminCustomersClient() {
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Customers</h1>
           <p className="text-slate-600 dark:text-slate-400 mt-1">
             Manage patrons and view lifetime purchase histories
+            {summary && (
+              <span className="ml-2 inline-flex items-center gap-1.5 text-xs font-semibold text-purple-600 dark:text-purple-400">
+                • {summary.customers_count} Registered {summary.customers_count === 1 ? 'Customer' : 'Customers'} ({summary.admins_count} Admin)
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -463,7 +470,7 @@ export function AdminCustomersClient() {
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {drawerCustomer?.email} • {drawerCustomer?.phone || '+91 98201 45821'}
+                    {drawerCustomer?.email} • {drawerCustomer?.phone || 'No phone provided'}
                   </p>
                 </div>
               </div>

@@ -69,40 +69,30 @@ export function AdminAnalyticsClient() {
     }
   };
 
-  const hasOrders = Boolean(stats && stats.total_orders > 0);
-
   const statCards = [
     {
       label: 'Total Revenue',
       value: stats ? formatCurrency(stats.total_revenue) : '—',
       icon: DollarSign,
       color: 'emerald',
-      change: hasOrders ? '+12.5%' : null,
-      trend: hasOrders ? ('up' as const) : null,
     },
     {
       label: 'Total Orders',
       value: stats ? stats.total_orders.toLocaleString() : '—',
       icon: ShoppingCart,
       color: 'blue',
-      change: hasOrders ? '+8.2%' : null,
-      trend: hasOrders ? ('up' as const) : null,
     },
     {
       label: 'Total Customers',
       value: stats ? stats.total_customers.toLocaleString() : '—',
       icon: Users,
       color: 'purple',
-      change: hasOrders ? '+5.1%' : null,
-      trend: hasOrders ? ('up' as const) : null,
     },
     {
       label: 'Avg Order Value',
       value: stats ? formatCurrency(stats.avg_order_value) : '—',
       icon: DollarSign,
       color: 'amber',
-      change: hasOrders ? '+3.4%' : null,
-      trend: hasOrders ? ('up' as const) : null,
     },
   ];
 
@@ -245,8 +235,8 @@ export function AdminAnalyticsClient() {
         <Card variant="elevated" padding="lg">
           <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6">Customer Metrics</h2>
           <div className="space-y-4">
-            <MetricRow label="Total Customers" value={analytics?.customer_metrics?.total.toLocaleString() || '—'} />
-            <MetricRow label="New This Month" value={analytics?.customer_metrics?.new_this_month?.toLocaleString() || '—'} icon={TrendingUp} iconColor="emerald" />
+            <MetricRow label="Total Customers" value={analytics?.customer_metrics?.total?.toLocaleString() ?? '—'} />
+            <MetricRow label="New This Month" value={analytics?.customer_metrics?.new_this_month?.toLocaleString() ?? '—'} icon={TrendingUp} iconColor="emerald" />
             <MetricRow label="Returning Rate" value={`${analytics?.customer_metrics?.returning_rate || 0}%`} icon={ArrowUpRight} iconColor="blue" />
             <MetricRow label="Avg Lifetime Value" value={formatCurrency(analytics?.customer_metrics?.avg_lifetime_value || 0)} icon={DollarSign} iconColor="amber" />
           </div>

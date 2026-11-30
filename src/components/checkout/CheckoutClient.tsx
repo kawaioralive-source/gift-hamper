@@ -81,6 +81,7 @@ export function CheckoutClient() {
   const [giftMessage, setGiftMessage] = useState('');
   const [packagingType, setPackagingType] = useState('standard');
   const [paymentMethod, setPaymentMethod] = useState<'razorpay'>('razorpay');
+  const [accountEmail, setAccountEmail] = useState('');
 
   // Address form state with empty default (no fake dummy data)
   const [addressForm, setAddressForm] = useState<AddressFormData>({
@@ -168,6 +169,7 @@ export function CheckoutClient() {
       .then((meData) => {
         if (meData.success && (meData.data || meData.user)) {
           const u = meData.data || meData.user;
+          if (u.email) setAccountEmail(u.email);
           setAddressForm((prev) => ({
             ...prev,
             full_name: prev.full_name || u.full_name || u.name || '',
@@ -342,7 +344,7 @@ export function CheckoutClient() {
     setAddressForm({
       full_name: '',
       phone: '',
-      email: '',
+      email: accountEmail || '',
       address_line_1: '',
       address_line_2: '',
       city: '',
@@ -358,7 +360,7 @@ export function CheckoutClient() {
     setAddressForm({
       full_name: address.name,
       phone: address.phone,
-      email: '',
+      email: addressForm.email || accountEmail || '',
       address_line_1: address.address_line_1,
       address_line_2: address.address_line_2 || '',
       city: address.city,
@@ -437,7 +439,7 @@ export function CheckoutClient() {
 
     try {
       const customerName = (addressForm.full_name || selectedAddress?.name || (selectedAddress as any)?.full_name || '').trim();
-      const customerEmail = (addressForm.email || (selectedAddress as any)?.email || '').trim();
+      const customerEmail = (addressForm.email || (selectedAddress as any)?.email || accountEmail || '').trim();
       const customerPhone = (addressForm.phone || selectedAddress?.phone || '').trim();
 
       const line1 = (addressForm.address_line_1 || selectedAddress?.address_line_1 || '').trim();

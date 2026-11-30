@@ -312,7 +312,11 @@ export function AdminCustomerDetailClient({ customerId }: { customerId: string }
                 </span>
                 <span className="flex items-center gap-1">
                   <Phone className="w-3.5 h-3.5 text-amber-500" />
-                  <a href={`tel:${customer.phone}`} className="hover:underline">{customer.phone}</a>
+                  {customer.phone ? (
+                    <a href={`tel:${customer.phone}`} className="hover:underline">{customer.phone}</a>
+                  ) : (
+                    <span>No phone provided</span>
+                  )}
                 </span>
               </div>
             </div>

@@ -25,6 +25,9 @@ function formatProductRowAdmin(p: any) {
   }
 
   const categoryName = typeof p.category === 'object' && p.category?.name ? p.category.name : (p.category || 'Luxury');
+  const stockQty = Number(p.stock ?? p.stock_quantity ?? 25);
+  const isActive = p.is_active !== false && p.is_active !== 0;
+  const derivedStatus = !isActive ? 'archived' : stockQty <= 0 ? 'out_of_stock' : (p.status || 'active');
 
   return {
     id: String(p.id),
@@ -40,13 +43,13 @@ function formatProductRowAdmin(p: any) {
     review_count: Number(p.reviews_count || p.review_count) || 12,
     images,
     image: p.image || images[0],
-    stock: p.stock ?? p.stock_quantity ?? 25,
-    stock_quantity: p.stock ?? p.stock_quantity ?? 25,
-    low_stock_threshold: p.low_stock_threshold || 5,
+    stock: stockQty,
+    stock_quantity: stockQty,
+    low_stock_threshold: p.low_stock_threshold || 10,
     sku: p.sku || `HAMPER-${p.id}`,
-    is_active: true,
-    status: 'active',
-    is_featured: true,
+    is_active: isActive,
+    status: derivedStatus,
+    is_featured: Boolean(p.is_featured ?? true),
     is_bestseller: p.tag === 'Bestseller' || p.is_bestseller === true,
     is_customizable: true,
     category: { id: 'cat-1', name: categoryName, slug: categoryName.toLowerCase() },
@@ -86,8 +89,21 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search');
     const lowStock = searchParams.get('low_stock') === 'true';
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '20');
+    const status = searchParams.get('status')?.trim().toLowerCase() || '';
+    const sort = searchParams.get('sort')?.trim() || 'created_at.desc';
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20') || 20));
+
+    const sortConfig: Record<string, { col: string; asc: boolean }> = {
+      'created_at.desc': { col: 'id', asc: false },
+      'created_at.asc': { col: 'id', asc: true },
+      'name.asc': { col: 'name', asc: true },
+      'name.desc': { col: 'name', asc: false },
+      'base_price.desc': { col: 'price', asc: false },
+      'base_price.asc': { col: 'price', asc: true },
+      'stock_quantity.asc': { col: 'stock', asc: true },
+    };
+    const { col, asc } = sortConfig[sort] || sortConfig['created_at.desc'];
 
     // 1. Try Supabase
     try {
@@ -95,11 +111,19 @@ export async function GET(request: NextRequest) {
       let query = supabase
         .from('products')
         .select('*', { count: 'exact' })
-        .order('id', { ascending: false })
+        .order(col, { ascending: asc })
         .range((page - 1) * limit, page * limit - 1);
 
       if (lowStock) {
-        query = query.lte('stock', 10);
+        query = query.lte('stock', 10).eq('is_active', true);
+      }
+
+      if (status === 'archived' || status === 'draft') {
+        query = query.eq('is_active', false);
+      } else if (status === 'out_of_stock') {
+        query = query.lte('stock', 0);
+      } else if (status === 'active') {
+        query = query.eq('is_active', true).gt('stock', 0);
       }
 
       if (search) {
@@ -191,8 +215,10 @@ export async function POST(request: NextRequest) {
           category,
           price,
           original_price: originalPrice,
+          compare_at_price: originalPrice,
           description,
           stock,
+          is_active: true,
           image,
           images: imagesJson,
           items: '[]',

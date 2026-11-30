@@ -106,6 +106,30 @@ export async function POST(request: NextRequest) {
         .single();
 
       if (!orderError && order) {
+        if (orderItems.length > 0) {
+          try {
+            const itemRows = orderItems.map((it: any) => {
+              const qty = Number(it.quantity || it.qty || 1);
+              const unitPrice = Number(it.price_at_purchase ?? it.price ?? 0);
+              const totalPrice = Number(it.total_price || unitPrice * qty);
+              const rawPid = it.product_id ?? it.product?.id;
+              const numericPid = rawPid != null && /^\d+$/.test(String(rawPid)) ? Number(rawPid) : null;
+              return {
+                order_id: order.id,
+                product_id: numericPid,
+                quantity: qty,
+                price: unitPrice,
+                total_price: totalPrice,
+                name: sanitizeText(it.name || it.product?.name || it.custom_hamper?.name || 'Gift item'),
+                image: it.image || it.product?.images?.[0] || null,
+                custom_items: it.custom_hamper ? JSON.stringify(it.custom_hamper) : null,
+              };
+            });
+            await supabase.from('order_items').insert(itemRows);
+          } catch (oiErr) {
+            console.warn('Could not sync normalized order_items rows:', oiErr);
+          }
+        }
         const productsMap = await getProductsMap();
         const formatted = formatOrderRecord(order, productsMap);
         const successPayload = {

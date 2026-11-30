@@ -80,9 +80,9 @@ export async function POST(request: NextRequest) {
             email: user.email,
             name: user.name || 'Valued Customer',
             role: (user.role === 'admin' ? 'admin' : 'user') as 'user' | 'admin',
-            phone: '+919876543210',
-            phone_verified: true,
-            avatar_url: undefined,
+            phone: user.phone || '',
+            phone_verified: Boolean(user.phone_verified),
+            avatar_url: user.avatar_url || undefined,
           };
 
           const accessToken = await createAccessToken(authUser);
@@ -144,9 +144,9 @@ export async function POST(request: NextRequest) {
           email: user.email,
           name: user.name || 'Valued Customer',
           role: (user.role === 'admin' ? 'admin' : 'user') as 'admin' | 'user',
-          phone: '+919876543210',
-          phone_verified: true,
-          avatar_url: undefined,
+          phone: user.phone || '',
+          phone_verified: Boolean(user.phone_verified),
+          avatar_url: user.avatar_url || undefined,
         };
 
         const accessToken = await createAccessToken(authUser);

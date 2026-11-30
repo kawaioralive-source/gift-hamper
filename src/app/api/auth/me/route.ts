@@ -34,15 +34,15 @@ export async function GET(request: NextRequest) {
       email: authUser.email,
       name: authUser.name || 'Valued Customer',
       role: authUser.role || 'user',
-      phone: authUser.phone || '+919876543210',
-      phone_verified: true,
+      phone: authUser.phone || '',
+      phone_verified: Boolean(authUser.phone_verified),
       avatar_url: authUser.avatar_url || null,
     };
 
     try {
       const supabase = createAdminClient();
       const numId = Number(authUser.id);
-      let query = supabase.from('users').select('id, email, name, role, created_at');
+      let query = supabase.from('users').select('id, email, name, role, phone, phone_verified, avatar_url, created_at');
       if (!isNaN(numId)) {
         query = query.eq('id', numId);
       } else {
@@ -57,6 +57,9 @@ export async function GET(request: NextRequest) {
           email: freshUser.email,
           name: freshUser.name || currentUser.name,
           role: freshUser.role || currentUser.role,
+          phone: freshUser.phone ?? currentUser.phone,
+          phone_verified: freshUser.phone_verified ?? currentUser.phone_verified,
+          avatar_url: freshUser.avatar_url ?? currentUser.avatar_url,
         };
       }
     } catch {}

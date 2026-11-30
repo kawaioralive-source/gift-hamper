@@ -36,6 +36,8 @@ export async function POST(request: NextRequest) {
           email: lowerEmail,
           name: validated.name,
           password: passwordHash,
+          phone: validated.phone || null,
+          phone_verified: Boolean(validated.phone),
           role: 'user',
         })
         .select()
@@ -45,8 +47,8 @@ export async function POST(request: NextRequest) {
         // Also sync to SQLite for fallback consistency
         try {
           await executeSqlite(
-            `INSERT INTO users (id, name, email, password, role, created_at) VALUES (?, ?, ?, ?, 'user', datetime('now'))`,
-            [user.id, validated.name, lowerEmail, passwordHash]
+            `INSERT INTO users (id, name, email, password, phone, role, created_at) VALUES (?, ?, ?, ?, ?, 'user', datetime('now'))`,
+            [user.id, validated.name, lowerEmail, passwordHash, validated.phone || null]
           );
         } catch {}
 
@@ -55,9 +57,9 @@ export async function POST(request: NextRequest) {
           email: user.email,
           name: user.name,
           role: 'user' as const,
-          phone: validated.phone || '+919876543210',
-          phone_verified: true,
-          avatar_url: undefined,
+          phone: user.phone || validated.phone || '',
+          phone_verified: Boolean(user.phone_verified || validated.phone),
+          avatar_url: user.avatar_url || undefined,
         };
 
         const accessToken = await createAccessToken(authUser);
@@ -112,8 +114,8 @@ export async function POST(request: NextRequest) {
 
     const passwordHash = await hashPassword(validated.password);
     await executeSqlite(
-      `INSERT INTO users (name, email, password, role, created_at) VALUES (?, ?, ?, 'user', datetime('now'))`,
-      [validated.name, lowerEmail, passwordHash]
+      `INSERT INTO users (name, email, password, phone, role, created_at) VALUES (?, ?, ?, ?, 'user', datetime('now'))`,
+      [validated.name, lowerEmail, passwordHash, validated.phone || null]
     );
 
     const newRows = await querySqlite(`SELECT * FROM users WHERE LOWER(email) = ?`, [lowerEmail]);
@@ -125,8 +127,8 @@ export async function POST(request: NextRequest) {
       email: lowerEmail,
       name: validated.name,
       role: 'user' as const,
-      phone: validated.phone || '+919876543210',
-      phone_verified: false,
+      phone: validated.phone || '',
+      phone_verified: Boolean(validated.phone),
       avatar_url: undefined,
     };
 
