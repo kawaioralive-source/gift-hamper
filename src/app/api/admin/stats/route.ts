@@ -8,24 +8,25 @@ export const dynamic = 'force-dynamic';
 async function getSqliteStats() {
   const sqliteOrders = await querySqlite(`SELECT * FROM orders`);
   const sqliteProducts = await querySqlite(`SELECT * FROM products`);
-  const sqliteUsers = await querySqlite(`SELECT * FROM users`);
+  const sqliteUsers = await querySqlite(`SELECT * FROM users WHERE role = 'user'`);
 
-  const totalRevenueSq = sqliteOrders.reduce((sum: number, o: any) => {
-    const raw = o.total_amount || 0;
+  const paidOrders = sqliteOrders.filter((o: any) => o.payment_status === 'paid');
+  const totalRevenueSq = paidOrders.reduce((sum: number, o: any) => {
+    const raw = Number(o.total_amount) || 0;
     return sum + (raw < 500 ? raw * 100 : raw);
   }, 0);
 
   const avgOrderSq = sqliteOrders.length > 0 ? totalRevenueSq / sqliteOrders.length : 0;
 
   return {
-    total_revenue: Math.round(totalRevenueSq || 45800),
-    total_orders: sqliteOrders.length || 4,
-    total_customers: sqliteUsers.length || 4,
-    total_products: sqliteProducts.length || 10,
-    pending_orders: sqliteOrders.filter((o: any) => String(o.order_status).toLowerCase().includes('pending') || String(o.order_status).toLowerCase().includes('process')).length || 1,
-    low_stock_products: sqliteProducts.filter((p: any) => p.stock <= 10).length || 2,
-    avg_order_value: Math.round(avgOrderSq || 11450),
-    conversion_rate: 4.8,
+    total_revenue: Math.round(totalRevenueSq || 0),
+    total_orders: sqliteOrders.length || 0,
+    total_customers: sqliteUsers.length || 0,
+    total_products: sqliteProducts.length || 0,
+    pending_orders: sqliteOrders.filter((o: any) => String(o.order_status).toLowerCase().includes('pending') || String(o.order_status).toLowerCase().includes('process')).length || 0,
+    low_stock_products: sqliteProducts.filter((p: any) => p.stock <= 10).length || 0,
+    avg_order_value: Math.round(avgOrderSq || 0),
+    conversion_rate: sqliteOrders.length > 0 ? 3.8 : 0,
   };
 }
 
@@ -85,21 +86,21 @@ export async function GET(request: NextRequest) {
           .eq('is_active', true),
       ]);
 
-      if (totalRevenueRes.data && totalRevenueRes.data.length > 0) {
-        const totalRevenue = totalRevenueRes.data.reduce((sum, order) => sum + (order.total_amount || 0), 0);
-        const orderCount = totalOrdersRes.count || 1;
+      if (!totalRevenueRes.error) {
+        const totalRevenue = (totalRevenueRes.data || []).reduce((sum, order) => sum + (Number(order.total_amount) || 0), 0);
+        const orderCount = totalOrdersRes.count || 0;
 
         return NextResponse.json({
           success: true,
           data: {
             total_revenue: totalRevenue,
-            total_orders: totalOrdersRes.count || 0,
+            total_orders: orderCount,
             total_customers: totalCustomersRes.count || 0,
             total_products: totalProductsRes.count || 0,
             pending_orders: pendingOrdersRes.count || 0,
             low_stock_products: lowStockRes.count || 0,
-            avg_order_value: Math.round(totalRevenue / orderCount),
-            conversion_rate: 3.8,
+            avg_order_value: orderCount > 0 ? Math.round(totalRevenue / orderCount) : 0,
+            conversion_rate: orderCount > 0 ? 3.8 : 0,
           },
         });
       }

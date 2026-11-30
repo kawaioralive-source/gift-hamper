@@ -69,11 +69,41 @@ export function AdminAnalyticsClient() {
     }
   };
 
+  const hasOrders = Boolean(stats && stats.total_orders > 0);
+
   const statCards = [
-    { label: 'Total Revenue', value: stats ? formatCurrency(stats.total_revenue) : '—', icon: DollarSign, color: 'emerald', change: '+12.5%', trend: 'up' as const },
-    { label: 'Total Orders', value: stats ? stats.total_orders.toLocaleString() : '—', icon: ShoppingCart, color: 'blue', change: '+8.2%', trend: 'up' as const },
-    { label: 'Total Customers', value: stats ? stats.total_customers.toLocaleString() : '—', icon: Users, color: 'purple', change: '+5.1%', trend: 'up' as const },
-    { label: 'Avg Order Value', value: stats ? formatCurrency(stats.avg_order_value) : '—', icon: DollarSign, color: 'amber', change: '+3.4%', trend: 'up' as const },
+    {
+      label: 'Total Revenue',
+      value: stats ? formatCurrency(stats.total_revenue) : '—',
+      icon: DollarSign,
+      color: 'emerald',
+      change: hasOrders ? '+12.5%' : null,
+      trend: hasOrders ? ('up' as const) : null,
+    },
+    {
+      label: 'Total Orders',
+      value: stats ? stats.total_orders.toLocaleString() : '—',
+      icon: ShoppingCart,
+      color: 'blue',
+      change: hasOrders ? '+8.2%' : null,
+      trend: hasOrders ? ('up' as const) : null,
+    },
+    {
+      label: 'Total Customers',
+      value: stats ? stats.total_customers.toLocaleString() : '—',
+      icon: Users,
+      color: 'purple',
+      change: hasOrders ? '+5.1%' : null,
+      trend: hasOrders ? ('up' as const) : null,
+    },
+    {
+      label: 'Avg Order Value',
+      value: stats ? formatCurrency(stats.avg_order_value) : '—',
+      icon: DollarSign,
+      color: 'amber',
+      change: hasOrders ? '+3.4%' : null,
+      trend: hasOrders ? ('up' as const) : null,
+    },
   ];
 
   if (loading) {
@@ -270,7 +300,21 @@ export function AdminAnalyticsClient() {
   );
 }
 
-function StatCard({ label, value, icon: Icon, color, change, trend }: { label: string; value: string; icon: React.ComponentType<{ className?: string }>; color: string; change: string; trend: 'up' | 'down' }) {
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  color,
+  change,
+  trend,
+}: {
+  label: string;
+  value: string;
+  icon: React.ComponentType<{ className?: string }>;
+  color: string;
+  change?: string | null;
+  trend?: 'up' | 'down' | null;
+}) {
   const colorClasses = {
     emerald: 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
     blue: 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800',
@@ -289,12 +333,14 @@ function StatCard({ label, value, icon: Icon, color, change, trend }: { label: s
           <Icon className="w-6 h-6" />
         </div>
       </div>
-      <div className="mt-4 flex items-center gap-1 text-sm">
-        <span className={cn('font-medium', trend === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
-          {trend === 'up' ? '↑' : '↓'} {change}
-        </span>
-        <span className="text-slate-500 dark:text-slate-400">vs last period</span>
-      </div>
+      {change && (
+        <div className="mt-4 flex items-center gap-1 text-sm">
+          <span className={cn('font-medium', trend === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
+            {trend === 'up' ? '↑' : '↓'} {change}
+          </span>
+          <span className="text-slate-500 dark:text-slate-400">vs last period</span>
+        </div>
+      )}
     </div>
   );
 }

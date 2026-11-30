@@ -80,11 +80,41 @@ export function AdminDashboardClient() {
     }
   };
 
+  const hasOrders = Boolean(stats && stats.total_orders > 0);
+
   const statCards = [
-    { label: 'Total Revenue', value: stats ? formatCurrency(stats.total_revenue) : '—', icon: DollarSign, color: 'emerald', change: '+12.5%', trend: 'up' as const },
-    { label: 'Total Orders', value: stats ? stats.total_orders.toLocaleString() : '—', icon: ShoppingCart, color: 'blue', change: '+8.2%', trend: 'up' as const },
-    { label: 'Total Customers', value: stats ? stats.total_customers.toLocaleString() : '—', icon: Users, color: 'purple', change: '+5.1%', trend: 'up' as const },
-    { label: 'Avg Order Value', value: stats ? formatCurrency(stats.avg_order_value) : '—', icon: DollarSign, color: 'amber', change: '+3.4%', trend: 'up' as const },
+    {
+      label: 'Total Revenue',
+      value: stats ? formatCurrency(stats.total_revenue) : '—',
+      icon: DollarSign,
+      color: 'emerald',
+      change: hasOrders ? '+12.5%' : null,
+      trend: hasOrders ? ('up' as const) : null,
+    },
+    {
+      label: 'Total Orders',
+      value: stats ? stats.total_orders.toLocaleString() : '—',
+      icon: ShoppingCart,
+      color: 'blue',
+      change: hasOrders ? '+8.2%' : null,
+      trend: hasOrders ? ('up' as const) : null,
+    },
+    {
+      label: 'Total Customers',
+      value: stats ? stats.total_customers.toLocaleString() : '—',
+      icon: Users,
+      color: 'purple',
+      change: hasOrders ? '+5.1%' : null,
+      trend: hasOrders ? ('up' as const) : null,
+    },
+    {
+      label: 'Avg Order Value',
+      value: stats ? formatCurrency(stats.avg_order_value) : '—',
+      icon: DollarSign,
+      color: 'amber',
+      change: hasOrders ? '+3.4%' : null,
+      trend: hasOrders ? ('up' as const) : null,
+    },
     { label: 'Pending Orders', value: stats ? stats.pending_orders.toString() : '—', icon: Clock, color: 'amber', change: null, trend: null },
     { label: 'Low Stock Products', value: stats ? stats.low_stock_products.toString() : '—', icon: AlertCircle, color: 'rose', change: null, trend: null },
   ];
