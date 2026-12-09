@@ -2171,3 +2171,155 @@ body:has(.kawaiora-front) {
     font-size: 1.25rem;
   }
 }
+
+/* Modal-only checkout & payment confirmation styles */
+.kawaiora-front dialog#store-panel {
+  width: min(520px, calc(100% - 28px));
+}
+
+.kawaiora-front dialog .bag-items {
+  display: grid;
+  gap: 8px;
+}
+
+.kawaiora-front dialog .bag-items .bagline {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.kawaiora-front dialog .checkout-box {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.kawaiora-front dialog .checkout-heading {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.kawaiora-front dialog .promo-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.kawaiora-front dialog .promo-row button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 14px;
+  background: #fff;
+  color: var(--wine);
+  font: 600 .88rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.kawaiora-front dialog .promo-row button:hover:not(:disabled) {
+  background: var(--blush);
+}
+
+.kawaiora-front dialog .checkout-summary {
+  background: #fff8f3;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 12px 0 16px;
+  display: grid;
+  gap: 6px;
+  font: .92rem/1.45 system-ui, sans-serif;
+}
+
+.kawaiora-front dialog .checkout-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.kawaiora-front dialog .checkout-row.total-row {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  margin-top: 4px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.kawaiora-front dialog .checkout-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.kawaiora-front dialog .checkout-error {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #fdecef;
+  color: #9a1429;
+  border: 1px solid #f2bcc6;
+  font: .9rem/1.45 system-ui, sans-serif;
+}
+
+.kawaiora-front dialog .checkout-note {
+  margin-top: 8px;
+  font: .84rem/1.45 system-ui, sans-serif;
+  opacity: .84;
+}
+
+.kawaiora-front dialog .pay-btn {
+  width: 100%;
+  text-align: center;
+  justify-content: center;
+  font-size: 1rem;
+  padding: 12px 18px;
+}
+
+.kawaiora-front dialog .payment-done {
+  display: grid;
+  gap: 14px;
+}
+
+.kawaiora-front dialog .payment-banner {
+  background: #edf7f0;
+  border: 1px solid #b5dfc2;
+  color: #165934;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.kawaiora-front dialog .payment-banner strong {
+  display: block;
+  font-size: 1.08rem;
+  margin-bottom: 4px;
+}
+
+.kawaiora-front dialog .receipt-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+  font: .9rem/1.45 system-ui, sans-serif;
+}
+
+.kawaiora-front dialog .receipt-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.kawaiora-front dialog .receipt-item:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 520px) {
+  .kawaiora-front dialog .checkout-grid {
+    grid-template-columns: 1fr;
+  }
+}

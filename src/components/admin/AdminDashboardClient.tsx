@@ -29,6 +29,8 @@ interface RecentOrder {
   total_amount: number;
   order_status: string;
   payment_status: string;
+  payment_method?: string | null;
+  items?: Array<{ name: string; quantity: number }>;
   created_at: string;
 }
 
@@ -229,6 +231,12 @@ export function AdminDashboardClient() {
                     <tr key={order.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="py-4 px-4">
                         <span className="font-mono text-sm text-slate-900 dark:text-white">#{order.order_number}</span>
+                        {order.items && order.items.length > 0 && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
+                            {order.items[0].name} × {order.items[0].quantity}
+                            {order.items.length > 1 ? ` +${order.items.length - 1} more` : ''}
+                          </p>
+                        )}
                       </td>
                       <td className="py-4 px-4">
                         <p className="font-medium text-slate-900 dark:text-white">{order.customer_name}</p>

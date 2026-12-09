@@ -2,13 +2,57 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, isSupabaseOffline } from '@/lib/supabase/server';
 import { querySqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
+import { parseOrderItemsSummary, SettledOrderItemSummary } from '@/lib/razorpay-order-settlement';
 
 export const dynamic = 'force-dynamic';
 
-function formatOrderRow(o: any) {
+function parseRecipientAddress(raw: unknown): Record<string, string> {
+  const fallback = {
+    address_line_1: '',
+    address_line_2: '',
+    landmark: '',
+    city: '',
+    state: '',
+    postal_code: '',
+    country: 'India',
+  };
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return { ...fallback, ...(raw as Record<string, string>) };
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    if (raw.trim().startsWith('{')) {
+      try {
+        return { ...fallback, ...JSON.parse(raw) };
+      } catch {
+        return { ...fallback, address_line_1: raw };
+      }
+    }
+    return { ...fallback, address_line_1: raw };
+  }
+  return fallback;
+}
+
+function parsePaymentDetailsSummary(raw: unknown): Record<string, any> | null {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return raw as Record<string, any>;
+  }
+  if (typeof raw === 'string' && raw.trim().startsWith('{')) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function formatOrderRow(o: any, normalizedOrderItems?: SettledOrderItemSummary[]) {
   const normalizedAmount = Number(o.total_amount) || 0;
   const orderStatus = (o.order_status || 'confirmed').toLowerCase();
   const pStatus = (o.payment_status || 'pending').toLowerCase();
+  const parsedFromJson = parseOrderItemsSummary(o.items);
+  const items = parsedFromJson.length > 0 ? parsedFromJson : (normalizedOrderItems || []);
+  const paymentDetails = parsePaymentDetailsSummary(o.payment_details);
 
   return {
     id: String(o.id),
@@ -22,14 +66,45 @@ function formatOrderRow(o: any) {
     subtotal: Number(o.subtotal) || normalizedAmount,
     shipping_amount: Number(o.shipping_amount) || 0,
     packaging_amount: Number(o.packaging_amount) || 0,
+    discount_amount: Number(paymentDetails?.discount_amount || 0),
+    promo_code: paymentDetails?.promo_code ? String(paymentDetails.promo_code) : null,
     order_status: orderStatus,
     payment_status: pStatus,
     payment_method: o.payment_method || null,
+    payment_id: o.payment_id || paymentDetails?.id || null,
+    payment_details: paymentDetails
+      ? {
+          id: paymentDetails.id || o.payment_id || null,
+          order_id: paymentDetails.order_id || null,
+          status: paymentDetails.status || pStatus,
+          method: paymentDetails.method || o.payment_method || null,
+          vpa: paymentDetails.vpa || null,
+          bank: paymentDetails.bank || null,
+          card: paymentDetails.card
+            ? {
+                last4: paymentDetails.card.last4,
+                network: paymentDetails.card.network,
+              }
+            : null,
+          rrn:
+            paymentDetails.acquirer_data?.rrn ||
+            paymentDetails.acquirer_data?.upi_transaction_id ||
+            null,
+        }
+      : null,
     customer_name: o.customer_name || 'Customer',
     customer_email: o.customer_email || '',
     customer_phone: o.customer_phone || '',
+    recipient_name: o.recipient_name || o.customer_name || 'Customer',
+    recipient_phone: o.recipient_phone || o.customer_phone || '',
+    recipient_address: parseRecipientAddress(o.recipient_address),
+    delivery_date: o.delivery_date || null,
+    delivery_slot: o.delivery_time_slot || o.delivery_slot || null,
+    gift_message: o.gift_message || null,
+    notes: o.notes || null,
     tracking_number: o.tracking_number || null,
     tracking_url: o.tracking_url || null,
+    items,
     profiles: {
       name: o.customer_name || 'Customer',
       email: o.customer_email || '',
@@ -96,7 +171,7 @@ export async function GET(request: NextRequest) {
       const total = Number(countRows[0]?.total) || 0;
       return NextResponse.json({
         success: true,
-        data: orders.map(formatOrderRow),
+        data: orders.map((order) => formatOrderRow(order)),
         pagination: { page, limit, total, total_pages: Math.ceil(total / limit) || 1 },
       });
     }
@@ -123,10 +198,50 @@ export async function GET(request: NextRequest) {
       const { data: orders, error, count } = await query;
       if (error) throw error;
       if (orders) {
+        const orderItemsByOrderId = new Map<string, SettledOrderItemSummary[]>();
+        const numericIds = orders
+          .map((o: any) => Number(o.id))
+          .filter((id: number) => Number.isFinite(id));
+        if (numericIds.length > 0) {
+          try {
+            const { data: itemRows } = await supabase
+              .from('order_items')
+              .select('id, order_id, product_id, quantity, price, total_price, name, image, custom_items')
+              .in('order_id', numericIds);
+            for (const row of itemRows || []) {
+              const key = String(row.order_id);
+              const existing = orderItemsByOrderId.get(key) || [];
+              let customHamper = null;
+              if (typeof row.custom_items === 'string' && row.custom_items.trim().startsWith('{')) {
+                try {
+                  customHamper = JSON.parse(row.custom_items);
+                } catch {
+                  customHamper = null;
+                }
+              }
+              existing.push({
+                id: String(row.id),
+                product_id: row.product_id != null ? Number(row.product_id) : null,
+                name: String(row.name || 'Gift item'),
+                quantity: Number(row.quantity || 1),
+                price: Number(row.price || 0),
+                total_price: Number(row.total_price || 0),
+                image: String(row.image || ''),
+                custom_hamper: customHamper,
+              });
+              orderItemsByOrderId.set(key, existing);
+            }
+          } catch (itemsErr) {
+            console.warn('Could not load order_items enrichment:', itemsErr);
+          }
+        }
+
         const total = count != null ? count : orders.length;
         const response = NextResponse.json({
           success: true,
-          data: orders.map(formatOrderRow),
+          data: orders.map((order: any) =>
+            formatOrderRow(order, orderItemsByOrderId.get(String(order.id)))
+          ),
           pagination: {
             page,
             limit,

@@ -29,9 +29,11 @@ async function findOrder(orderId: string) {
 }
 
 function ownsOrder(order: any, user: any, sessionId?: string) {
-  return user
-    ? order.user_id != null && String(order.user_id) === String(user.id)
-    : Boolean(sessionId && order.session_id && String(order.session_id) === sessionId);
+  const matchesSession = Boolean(sessionId && order.session_id && String(order.session_id) === sessionId);
+  if (user) {
+    return (order.user_id != null && String(order.user_id) === String(user.id)) || matchesSession;
+  }
+  return matchesSession;
 }
 
 async function setPaymentOrderId(order: any, razorpayOrderId: string) {

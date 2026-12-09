@@ -5,10 +5,175 @@ import { getSessionUser } from '@/lib/auth';
 import { sanitizeText, sanitizeEmail } from '@/lib/sanitize';
 import { checkIdempotency, completeIdempotency, releaseIdempotency } from '@/lib/idempotency';
 import { backgroundQueue } from '@/lib/queue';
+import {
+  DEFAULT_FREE_SHIPPING_THRESHOLD,
+  STANDARD_SHIPPING_FEE,
+  calculateOrderTotals,
+} from '@/lib/storefront-defaults';
 import { cookies } from 'next/headers';
 import { v4 as uuidv4 } from 'uuid';
 
 export const dynamic = 'force-dynamic';
+
+interface ServerCatalogProduct {
+  id: number;
+  name: string;
+  slug: string;
+  price: number;
+  stock: number | null;
+  images: string[];
+}
+
+function parseJsonArray<T = any>(raw: unknown): T[] {
+  if (Array.isArray(raw)) return raw as T[];
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+async function loadAuthoritativeProducts(): Promise<{
+  byId: Map<string, ServerCatalogProduct>;
+  bySlug: Map<string, ServerCatalogProduct>;
+}> {
+  const byId = new Map<string, ServerCatalogProduct>();
+  const bySlug = new Map<string, ServerCatalogProduct>();
+
+  const rows: any[] = isSupabaseOffline()
+    ? await querySqlite('SELECT id, name, price, stock, images FROM products')
+    : ((await createClient().from('products').select('id, name, slug, price, stock, images')).data || []);
+
+  for (const row of rows) {
+    const slug = String(row.slug || row.name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const product: ServerCatalogProduct = {
+      id: Number(row.id),
+      name: String(row.name || 'Gift item'),
+      slug,
+      price: Number(row.price || 0),
+      stock: row.stock === null || row.stock === undefined ? null : Number(row.stock),
+      images: parseJsonArray<string>(row.images),
+    };
+    byId.set(String(product.id), product);
+    if (slug) bySlug.set(slug, product);
+  }
+
+  return { byId, bySlug };
+}
+
+function resolveCatalogProduct(
+  rawId: unknown,
+  rawSlug: unknown,
+  catalog: { byId: Map<string, ServerCatalogProduct>; bySlug: Map<string, ServerCatalogProduct> }
+): ServerCatalogProduct | null {
+  if (rawId !== undefined && rawId !== null && String(rawId).trim()) {
+    const byId = catalog.byId.get(String(rawId).trim());
+    if (byId) return byId;
+    const byIdSlug = catalog.bySlug.get(String(rawId).trim().toLowerCase());
+    if (byIdSlug) return byIdSlug;
+  }
+  if (rawSlug !== undefined && rawSlug !== null && String(rawSlug).trim()) {
+    return catalog.bySlug.get(String(rawSlug).trim().toLowerCase()) || null;
+  }
+  return null;
+}
+
+async function loadFreeShippingThreshold(): Promise<number> {
+  if (isSupabaseOffline()) return DEFAULT_FREE_SHIPPING_THRESHOLD;
+  try {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from('homepage_config')
+      .select('site_images_data')
+      .order('id', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    let siteData: any = data?.site_images_data;
+    if (typeof siteData === 'string') {
+      try {
+        siteData = JSON.parse(siteData);
+      } catch {
+        siteData = null;
+      }
+    }
+    const rawThreshold = Number(siteData?.store_settings?.free_shipping_threshold);
+    if (Number.isFinite(rawThreshold) && rawThreshold >= 0) {
+      return Math.round(rawThreshold);
+    }
+  } catch {
+    // Fall back to default threshold if config lookup fails
+  }
+  return DEFAULT_FREE_SHIPPING_THRESHOLD;
+}
+
+async function computePromoDiscount(codeRaw: string, subtotal: number): Promise<{
+  code: string | null;
+  discountAmount: number;
+  error?: string;
+}> {
+  const code = sanitizeText(codeRaw).toUpperCase().trim();
+  if (!code) return { code: null, discountAmount: 0 };
+
+  let coupon: any = null;
+  if (isSupabaseOffline()) {
+    const rows = await querySqlite(
+      'SELECT * FROM discounts WHERE UPPER(code) = ? AND is_active = 1 LIMIT 1',
+      [code]
+    );
+    coupon = rows[0] || null;
+  } else {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .eq('is_active', 1)
+      .ilike('code', code)
+      .limit(1);
+    if (error) throw error;
+    coupon = data?.[0] || null;
+  }
+
+  if (!coupon) {
+    return { code: null, discountAmount: 0, error: 'Promo code is invalid or inactive.' };
+  }
+  if (coupon.expiry_date) {
+    const expiry = new Date(coupon.expiry_date);
+    if (!Number.isNaN(expiry.getTime()) && expiry.getTime() < Date.now()) {
+      return { code: null, discountAmount: 0, error: 'This promo code has expired.' };
+    }
+  }
+  if (Number(coupon.max_uses) > 0 && Number(coupon.times_used) >= Number(coupon.max_uses)) {
+    return { code: null, discountAmount: 0, error: 'This promo code has reached its usage limit.' };
+  }
+
+  const minSpend = Number(coupon.min_spend) || 0;
+  if (subtotal < minSpend) {
+    return {
+      code: null,
+      discountAmount: 0,
+      error: `Promo code ${coupon.code} requires a minimum order of Rs. ${minSpend}.`,
+    };
+  }
+
+  const discountType = String(coupon.discount_type || 'percentage').toLowerCase();
+  const discountValue = Number(coupon.discount_value ?? coupon.percentage ?? 0);
+  const rawDiscount =
+    discountType === 'percentage'
+      ? Math.round(subtotal * (discountValue / 100))
+      : Math.round(discountValue);
+
+  return {
+    code: String(coupon.code || code).toUpperCase(),
+    discountAmount: Math.min(subtotal, Math.max(0, rawDiscount)),
+  };
+}
 
 function generateOrderNumber(): string {
   const date = new Date();
@@ -37,46 +202,245 @@ export async function POST(request: NextRequest) {
     const cookieStore = cookies();
     const body = await request.json();
 
-    const customer_name = sanitizeText(body.customer_name || user?.name || (user as any)?.full_name || 'Customer');
+    const customer_name = sanitizeText(body.customer_name || user?.name || (user as any)?.full_name || '');
     const customer_email = sanitizeEmail(body.customer_email || user?.email || '');
     const customer_phone = sanitizeText(body.customer_phone || user?.phone || '');
     const recipient_name = sanitizeText(body.recipient_name || customer_name);
     const recipient_phone = sanitizeText(body.recipient_phone || customer_phone);
-    const recipient_address = typeof body.recipient_address === 'string'
-      ? sanitizeText(body.recipient_address)
-      : JSON.stringify(body.recipient_address || {});
 
-    const rawSubtotal = Number(body.subtotal);
-    const rawShipping = Number(body.shipping_amount);
-    const rawPackaging = Number(body.packaging_amount);
-    const subtotal = Number.isFinite(rawSubtotal) && rawSubtotal >= 0 ? rawSubtotal : 0;
-    const shipping_amount = Number.isFinite(rawShipping) && rawShipping >= 0 ? rawShipping : 0;
-    const packaging_amount = Number.isFinite(rawPackaging) && rawPackaging >= 0 ? rawPackaging : 0;
-    const rawTotal = body.total_amount !== undefined ? Number(body.total_amount) : subtotal + shipping_amount + packaging_amount;
-    if (!Number.isFinite(rawTotal) || rawTotal <= 0) {
+    let addressLine1 = '';
+    let normalizedAddressObj: Record<string, string> = {
+      address_line_1: '',
+      address_line_2: '',
+      landmark: '',
+      city: '',
+      state: '',
+      postal_code: '',
+      country: 'India',
+    };
+
+    if (typeof body.recipient_address === 'string') {
+      const trimmedAddr = sanitizeText(body.recipient_address);
+      addressLine1 = trimmedAddr;
+      normalizedAddressObj.address_line_1 = trimmedAddr;
+    } else if (body.recipient_address && typeof body.recipient_address === 'object') {
+      normalizedAddressObj = {
+        address_line_1: sanitizeText(body.recipient_address.address_line_1 || ''),
+        address_line_2: sanitizeText(body.recipient_address.address_line_2 || ''),
+        landmark: sanitizeText(body.recipient_address.landmark || ''),
+        city: sanitizeText(body.recipient_address.city || ''),
+        state: sanitizeText(body.recipient_address.state || ''),
+        postal_code: sanitizeText(body.recipient_address.postal_code || ''),
+        country: sanitizeText(body.recipient_address.country || 'India') || 'India',
+      };
+      addressLine1 = normalizedAddressObj.address_line_1;
+    }
+
+    if (!customer_name || customer_name.length < 2) {
+      return NextResponse.json({ success: false, error: 'Please enter your full name.' }, { status: 400 });
+    }
+    if (!customer_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer_email)) {
+      return NextResponse.json({ success: false, error: 'Please enter a valid email address.' }, { status: 400 });
+    }
+    const phoneDigits = customer_phone.replace(/\D/g, '');
+    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+      return NextResponse.json({ success: false, error: 'Please enter a valid phone number.' }, { status: 400 });
+    }
+    if (!addressLine1 || addressLine1.length < 5) {
+      return NextResponse.json({ success: false, error: 'Please enter a complete delivery address.' }, { status: 400 });
+    }
+
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    if (rawItems.length === 0) {
+      return NextResponse.json({ success: false, error: 'Your cart is empty.' }, { status: 400 });
+    }
+
+    const catalog = await loadAuthoritativeProducts();
+    const requestedStock = new Map<number, { product: ServerCatalogProduct; qty: number }>();
+    const authoritativeItems: any[] = [];
+    let computedSubtotal = 0;
+
+    for (const rawItem of rawItems) {
+      const qty = Math.floor(Number(rawItem?.quantity ?? rawItem?.qty ?? 1));
+      if (!Number.isFinite(qty) || qty <= 0 || qty > 50) {
+        return NextResponse.json({ success: false, error: 'Invalid item quantity in cart.' }, { status: 400 });
+      }
+
+      const customParts = Array.isArray(rawItem?.custom_hamper?.parts)
+        ? rawItem.custom_hamper.parts
+        : Array.isArray(rawItem?.parts)
+          ? rawItem.parts
+          : null;
+
+      if (customParts && customParts.length > 0) {
+        const resolvedParts: any[] = [];
+        let boxUnitPrice = 0;
+
+        for (const rawPart of customParts) {
+          const partQty = Math.max(1, Math.floor(Number(rawPart?.quantity ?? rawPart?.qty ?? 1)));
+          const partProduct = resolveCatalogProduct(
+            rawPart?.product_id ?? rawPart?.dbId ?? rawPart?.id,
+            rawPart?.slug,
+            catalog
+          );
+          if (!partProduct) {
+            return NextResponse.json(
+              { success: false, error: 'One or more custom box items are no longer available.' },
+              { status: 400 }
+            );
+          }
+          const needQty = partQty * qty;
+          const prev = requestedStock.get(partProduct.id)?.qty || 0;
+          requestedStock.set(partProduct.id, { product: partProduct, qty: prev + needQty });
+
+          boxUnitPrice += partProduct.price * partQty;
+          resolvedParts.push({
+            product_id: partProduct.id,
+            slug: partProduct.slug,
+            name: partProduct.name,
+            price: partProduct.price,
+            quantity: partQty,
+            image: partProduct.images[0] || '',
+          });
+        }
+
+        const lineTotal = boxUnitPrice * qty;
+        computedSubtotal += lineTotal;
+        const boxName = sanitizeText(rawItem?.name || rawItem?.custom_hamper?.name || 'Custom Gift Box');
+        const boxMessage = sanitizeText(
+          rawItem?.custom_hamper?.message || rawItem?.message || ''
+        );
+
+        authoritativeItems.push({
+          id: sanitizeText(rawItem?.id || `custom-${Date.now()}-${authoritativeItems.length + 1}`),
+          product_id: null,
+          quantity: qty,
+          price: boxUnitPrice,
+          price_at_purchase: boxUnitPrice,
+          total_price: lineTotal,
+          name: boxName,
+          image: resolvedParts[0]?.image || '',
+          custom_hamper: {
+            name: boxName,
+            boxId: sanitizeText(rawItem?.custom_hamper?.boxId || rawItem?.boxId || ''),
+            message: boxMessage,
+            parts: resolvedParts,
+          },
+        });
+      } else {
+        const product = resolveCatalogProduct(
+          rawItem?.product_id ?? rawItem?.dbId ?? rawItem?.product?.id ?? rawItem?.id,
+          rawItem?.slug ?? rawItem?.product?.slug,
+          catalog
+        );
+        if (!product) {
+          return NextResponse.json(
+            { success: false, error: 'One or more products in your cart could not be verified.' },
+            { status: 400 }
+          );
+        }
+
+        const prev = requestedStock.get(product.id)?.qty || 0;
+        requestedStock.set(product.id, { product, qty: prev + qty });
+
+        const lineTotal = product.price * qty;
+        computedSubtotal += lineTotal;
+
+        authoritativeItems.push({
+          id: sanitizeText(rawItem?.id || `item-${product.id}`),
+          product_id: product.id,
+          quantity: qty,
+          price: product.price,
+          price_at_purchase: product.price,
+          total_price: lineTotal,
+          name: product.name,
+          image: product.images[0] || '',
+          product: {
+            id: String(product.id),
+            name: product.name,
+            slug: product.slug,
+            price: product.price,
+            images: product.images,
+          },
+          custom_hamper: null,
+        });
+      }
+    }
+
+    for (const { product, qty } of Array.from(requestedStock.values())) {
+      if (product.stock !== null && product.stock < qty) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              product.stock <= 0
+                ? `${product.name} is currently out of stock.`
+                : `Only ${product.stock} left in stock for ${product.name}.`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    const promoResult = await computePromoDiscount(String(body.promo_code || ''), computedSubtotal);
+    if (promoResult.error) {
+      return NextResponse.json({ success: false, error: promoResult.error }, { status: 400 });
+    }
+
+    const freeShippingThreshold = await loadFreeShippingThreshold();
+    const totals = calculateOrderTotals({
+      subtotal: computedSubtotal,
+      discountAmount: promoResult.discountAmount,
+      freeShippingThreshold,
+      standardShippingFee: STANDARD_SHIPPING_FEE,
+    });
+
+    if (!Number.isFinite(totals.totalAmount) || totals.totalAmount <= 0) {
       return NextResponse.json({ success: false, error: 'Invalid order amount.' }, { status: 400 });
     }
-    const total_amount = rawTotal;
+
+    const subtotal = totals.subtotal;
+    const shipping_amount = totals.shippingAmount;
+    const packaging_amount = 0;
+    const total_amount = totals.totalAmount;
+    const recipient_address = JSON.stringify(normalizedAddressObj);
     const payment_method = sanitizeText(body.payment_method || 'razorpay');
-    const delivery_date = body.delivery_date || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0];
+    const normalizedPaymentMethod = payment_method.toLowerCase();
+    const initialOrderStatus = normalizedPaymentMethod.includes('razorpay') ? 'pending_payment' : 'confirmed';
+    const delivery_date = sanitizeText(
+      body.delivery_date || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0]
+    );
     const delivery_slot = sanitizeText(body.delivery_slot || 'morning');
     const gift_message = sanitizeText(body.gift_message || '');
     const packaging_type = sanitizeText(body.packaging_type || 'standard');
-    const notes = sanitizeText(body.notes || '');
+    const baseNotes = sanitizeText(body.notes || '');
+    const promoNote = promoResult.code
+      ? `Promo: ${promoResult.code} (-INR ${promoResult.discountAmount})`
+      : '';
+    const notes = [baseNotes, promoNote].filter(Boolean).join(' | ');
 
     const orderNumber = generateOrderNumber();
     const sessionId = cookieStore.get('session_id')?.value || uuidv4();
 
-    // Idempotency check: prevent duplicate submissions of identical orders within 30s
-    const idempotencyKey = request.headers.get('idempotency-key') || `${user?.id || sessionId}_${total_amount}_${customer_email}`;
-    const idempCheck = checkIdempotency(idempotencyKey);
-    if (idempCheck.isDuplicate && idempCheck.entry?.status === 'completed' && idempCheck.entry.response) {
-      return NextResponse.json(idempCheck.entry.response);
+    // Only deduplicate retries that pass an explicit request idempotency key
+    const explicitIdempKey = request.headers.get('idempotency-key')?.trim() || '';
+    if (explicitIdempKey) {
+      const idempCheck = checkIdempotency(explicitIdempKey);
+      if (idempCheck.isDuplicate && idempCheck.entry?.status === 'completed' && idempCheck.entry.response) {
+        return NextResponse.json(idempCheck.entry.response);
+      }
     }
 
     const deliveryDateVal = delivery_date || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0];
-    const orderItems = Array.isArray(body.items) ? body.items : [];
+    const orderItems = authoritativeItems;
     const itemsJson = JSON.stringify(orderItems);
+    const initialPaymentDetails = JSON.stringify({
+      promo_code: promoResult.code,
+      discount_amount: promoResult.discountAmount,
+      free_shipping_threshold: freeShippingThreshold,
+      created_source: 'storefront_checkout',
+    });
+    const numericUserId = user?.id != null && /^\d+$/.test(String(user.id)) ? Number(user.id) : null;
 
     // Use the configured backend as the single source of truth.
     if (!isSupabaseOffline()) {
@@ -86,8 +450,8 @@ export async function POST(request: NextRequest) {
         .from('orders')
         .insert({
           order_number: orderNumber,
-          user_id: user?.id || null,
-          session_id: user ? null : sessionId,
+          user_id: numericUserId,
+          session_id: numericUserId ? null : sessionId,
           customer_name,
           customer_email,
           customer_phone,
@@ -97,7 +461,8 @@ export async function POST(request: NextRequest) {
           total_amount,
           payment_method,
           payment_status: 'pending',
-          order_status: 'confirmed',
+          order_status: initialOrderStatus,
+          payment_details: initialPaymentDetails,
           recipient_name,
           recipient_phone,
           recipient_address,
@@ -116,7 +481,7 @@ export async function POST(request: NextRequest) {
         if (orderItems.length > 0) {
           try {
             const itemRows = orderItems.map((it: any) => {
-              const qty = Number(it.quantity || it.qty || 1);
+              const qty = Number(it.quantity || 1);
               const unitPrice = Number(it.price_at_purchase ?? it.price ?? 0);
               const totalPrice = Number(it.total_price || unitPrice * qty);
               const rawPid = it.product_id ?? it.product?.id;
@@ -142,16 +507,20 @@ export async function POST(request: NextRequest) {
         const successPayload = {
           success: true,
           message: 'Order created successfully',
-          data: formatted,
+          data: {
+            ...formatted,
+            discount_amount: promoResult.discountAmount,
+            promo_code: promoResult.code,
+          },
         };
-        completeIdempotency(idempotencyKey, successPayload);
+        if (explicitIdempKey) completeIdempotency(explicitIdempKey, successPayload);
         backgroundQueue.enqueue('send_order_email', {
           orderNumber,
           customer_email,
           total_amount,
         });
         const response = NextResponse.json(successPayload);
-        if (!user) response.cookies.set('session_id', sessionId, {
+        if (!numericUserId) response.cookies.set('session_id', sessionId, {
           httpOnly: true,
           sameSite: 'lax',
           secure: process.env.NODE_ENV === 'production',
@@ -165,7 +534,7 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       console.warn('Supabase client error:', err);
     }
-    releaseIdempotency(idempotencyKey);
+    if (explicitIdempKey) releaseIdempotency(explicitIdempKey);
     return NextResponse.json({ success: false, error: 'The order could not be saved. Please try again.' }, { status: 500 });
     }
 
@@ -180,8 +549,8 @@ export async function POST(request: NextRequest) {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)`,
       [
         orderNumber,
-        user?.id || null,
-        user ? null : sessionId,
+        numericUserId,
+        numericUserId ? null : sessionId,
         customer_name,
         customer_email,
         recipient_name,
@@ -191,7 +560,7 @@ export async function POST(request: NextRequest) {
         itemsJson,
         total_amount,
         'Pending',
-        'Confirmed',
+        initialOrderStatus,
         delivery_slot,
         payment_method,
       ]
@@ -209,34 +578,23 @@ export async function POST(request: NextRequest) {
       customer_email: createdOrder.customer_email,
       customer_phone: customer_phone,
       recipient_name: createdOrder.recipient_name,
-      recipient_address: typeof recipient_address === 'string' && recipient_address.startsWith('{')
-        ? JSON.parse(recipient_address)
-        : { address_line_1: recipient_address, city: '', state: '', postal_code: '', country: 'India' },
+      recipient_address: normalizedAddressObj,
       delivery_date: createdOrder.delivery_date,
       delivery_slot: createdOrder.delivery_time_slot,
       gift_message: createdOrder.gift_message,
       total_amount: createdOrder.total_amount,
       subtotal,
+      discount_amount: promoResult.discountAmount,
+      promo_code: promoResult.code,
       shipping_amount,
       packaging_amount,
       currency: 'INR',
       payment_status: createdOrder.payment_status?.toLowerCase().includes('paid') ? 'paid' : 'pending',
-      order_status: 'confirmed',
+      order_status: initialOrderStatus,
       tracking_number: createdOrder.tracking_number || null,
       tracking_url: null,
       created_at: createdOrder.created_at || new Date().toISOString(),
-      items: orderItems.map((it: any, idx: number) => ({
-            id: it.id || `item-${idx + 1}`,
-            quantity: it.quantity || 1,
-            price_at_purchase: it.price_at_purchase ?? it.price ?? it.total_price ?? (total_amount / (orderItems.length || 1)),
-            total_price: (it.price ?? it.total_price ?? 0) * (it.quantity || 1),
-            product: it.product || {
-              id: it.product_id || String(idx + 1),
-              name: it.name || it.product_name || (it.custom_hamper?.name || 'Artisan Hamper'),
-              price: it.price ?? it.total_price ?? 0,
-            },
-            custom_hamper: it.custom_hamper,
-          })),
+      items: orderItems,
     };
 
     const successPayload = {
@@ -244,14 +602,14 @@ export async function POST(request: NextRequest) {
       message: 'Order created successfully',
       data: formattedOrder,
     };
-    completeIdempotency(idempotencyKey, successPayload);
+    if (explicitIdempKey) completeIdempotency(explicitIdempKey, successPayload);
     backgroundQueue.enqueue('send_order_email', {
       orderNumber,
       customer_email,
       total_amount,
     });
     const response = NextResponse.json(successPayload);
-    if (!user) response.cookies.set('session_id', sessionId, {
+    if (!numericUserId) response.cookies.set('session_id', sessionId, {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',

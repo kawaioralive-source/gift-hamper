@@ -33,6 +33,21 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Modal } from '@/components/ui/Modal';
 import toast from 'react-hot-toast';
 
+interface OrderItemSummary {
+  id: string;
+  product_id?: number | null;
+  name: string;
+  quantity: number;
+  price: number;
+  total_price: number;
+  image?: string;
+  custom_hamper?: {
+    name?: string;
+    message?: string;
+    parts?: Array<{ name: string; quantity?: number; price?: number }>;
+  } | null;
+}
+
 interface Order {
   id: string;
   order_number: string;
@@ -42,12 +57,45 @@ interface Order {
   delivered_at: string | null;
   cancelled_at: string | null;
   total_amount: number;
+  subtotal?: number;
+  shipping_amount?: number;
+  discount_amount?: number;
+  promo_code?: string | null;
   order_status: string;
   payment_status: string;
+  payment_method?: string | null;
+  payment_id?: string | null;
+  payment_details?: {
+    id?: string | null;
+    order_id?: string | null;
+    status?: string | null;
+    method?: string | null;
+    vpa?: string | null;
+    bank?: string | null;
+    card?: { last4?: string; network?: string } | null;
+    rrn?: string | null;
+  } | null;
   customer_name: string;
   customer_email: string;
+  customer_phone?: string;
+  recipient_name?: string;
+  recipient_phone?: string;
+  recipient_address?: {
+    address_line_1?: string;
+    address_line_2?: string;
+    landmark?: string;
+    city?: string;
+    state?: string;
+    postal_code?: string;
+    country?: string;
+  } | null;
+  delivery_date?: string | null;
+  delivery_slot?: string | null;
+  gift_message?: string | null;
+  notes?: string | null;
   tracking_number: string | null;
   tracking_url: string | null;
+  items?: OrderItemSummary[];
   profiles: {
     name: string;
     email: string;
@@ -92,7 +140,7 @@ const SORT_OPTIONS = [
 ];
 
 const STATUS_COLORS: Record<string, string> = {
-  pending_payment: 'emerald',
+  pending_payment: 'amber',
   paid: 'emerald',
   confirmed: 'blue',
   preparing: 'blue',
@@ -101,17 +149,17 @@ const STATUS_COLORS: Record<string, string> = {
   out_for_delivery: 'orange',
   delivered: 'emerald',
   cancelled: 'rose',
-  return_requested: 'emerald',
-  refund_processing: 'emerald',
+  return_requested: 'amber',
+  refund_processing: 'amber',
   refunded: 'slate',
 };
 
 const PAYMENT_STATUS_COLORS: Record<string, string> = {
-  pending: 'emerald',
+  pending: 'amber',
   paid: 'emerald',
   failed: 'rose',
   refunded: 'slate',
-  partially_refunded: 'emerald',
+  partially_refunded: 'amber',
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -308,6 +356,7 @@ export function AdminOrdersClient() {
                   <tr className="border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40">
                     <th className="text-left py-3 px-4 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Order</th>
                     <th className="text-left py-3 px-4 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Customer</th>
+                    <th className="text-left py-3 px-4 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Products</th>
                     <th className="text-left py-3 px-4 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Amount</th>
                     <th className="text-left py-3 px-4 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Update Delivery Status</th>
                     <th className="text-left py-3 px-4 text-xs font-semibold uppercase text-slate-500 dark:text-slate-400">Payment</th>
@@ -316,7 +365,11 @@ export function AdminOrdersClient() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {orders.map(order => (
+                  {orders.map(order => {
+                    const orderItems = order.items || [];
+                    const primaryItem = orderItems[0];
+                    const totalQty = orderItems.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
+                    return (
                     <tr key={order.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
                       <td className="py-4 px-4">
                         <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">#{order.order_number}</span>
@@ -331,6 +384,22 @@ export function AdminOrdersClient() {
                             <p className="text-xs text-slate-500 dark:text-slate-400">{order.customer_email}</p>
                           </div>
                         </div>
+                      </td>
+                      <td className="py-4 px-4 max-w-[230px]">
+                        {primaryItem ? (
+                          <div className="text-xs">
+                            <p className="font-semibold text-slate-900 dark:text-white truncate">
+                              {primaryItem.name} × {primaryItem.quantity}
+                            </p>
+                            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                              {orderItems.length > 1
+                                ? `+${orderItems.length - 1} more item${orderItems.length > 2 ? 's' : ''} (${totalQty} total)`
+                                : `${totalQty} item${totalQty === 1 ? '' : 's'}`}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
                       </td>
                       <td className="py-4 px-4 font-bold text-slate-900 dark:text-white">
                         {formatCurrency(order.total_amount)}
@@ -353,9 +422,16 @@ export function AdminOrdersClient() {
                         </div>
                       </td>
                       <td className="py-4 px-4">
-                        <Badge variant={PAYMENT_STATUS_COLORS[order.payment_status] as any} className="text-xs">
-                          {PAYMENT_STATUS_LABELS[order.payment_status] || order.payment_status}
-                        </Badge>
+                        <div className="space-y-1">
+                          <Badge variant={PAYMENT_STATUS_COLORS[order.payment_status] as any} className="text-xs">
+                            {PAYMENT_STATUS_LABELS[order.payment_status] || order.payment_status}
+                          </Badge>
+                          {(order.payment_method || order.payment_id) && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate max-w-[150px]">
+                              {[order.payment_method, order.payment_id].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                        </div>
                       </td>
                       <td className="py-4 px-4 text-xs text-slate-500 dark:text-slate-400">
                         {formatDate(order.created_at)}
@@ -374,7 +450,8 @@ export function AdminOrdersClient() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -599,13 +676,116 @@ function OrderDetailContent({
         />
       </div>
 
-      {/* Order Info Grid */}
+      {/* Ordered Products Breakdown */}
+      <div className="pt-4 border-t border-slate-200 dark:border-slate-700 space-y-3">
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <Package className="w-4 h-4 text-emerald-600" />
+            Ordered Products ({(order.items || []).length})
+          </h4>
+          {order.promo_code && (
+            <span className="text-xs font-semibold text-emerald-600">
+              Promo: {order.promo_code} (-{formatCurrency(order.discount_amount || 0)})
+            </span>
+          )}
+        </div>
+        {(order.items || []).length > 0 ? (
+          <div className="space-y-2">
+            {(order.items || []).map((item, idx) => (
+              <div
+                key={item.id || idx}
+                className="flex items-start justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40"
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  {item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      className="w-11 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-11 h-11 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center shrink-0">
+                      <Package className="w-5 h-5 text-slate-500" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.name}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Qty {item.quantity} × {formatCurrency(item.price)}
+                    </p>
+                    {item.custom_hamper?.parts && item.custom_hamper.parts.length > 0 && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                        Includes: {item.custom_hamper.parts.map((p) => p.name).join(', ')}
+                      </p>
+                    )}
+                    {item.custom_hamper?.message && (
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">
+                        Box note: &ldquo;{item.custom_hamper.message}&rdquo;
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <span className="text-sm font-bold text-slate-900 dark:text-white shrink-0">
+                  {formatCurrency(item.total_price)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-slate-500">No itemized product records attached.</p>
+        )}
+      </div>
+
+      {/* Order & Payment Info Grid */}
       <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-200 dark:border-slate-700 text-xs">
         <DetailRow label="Order Number" value={`#${order.order_number}`} />
         <DetailRow label="Date Placed" value={formatDate(order.created_at)} />
         <DetailRow label="Customer" value={order.customer_name} />
-        <DetailRow label="Customer Email" value={order.customer_email} />
-        <DetailRow label="Total Amount" value={formatCurrency(order.total_amount)} />
+        <DetailRow label="Customer Contact" value={[order.customer_email, order.customer_phone].filter(Boolean).join(' · ') || '—'} />
+        <DetailRow
+          label="Payment Status & Method"
+          value={
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={PAYMENT_STATUS_COLORS[order.payment_status] as any} className="text-xs">
+                {PAYMENT_STATUS_LABELS[order.payment_status] || order.payment_status}
+              </Badge>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {order.payment_method || 'Razorpay'}
+              </span>
+            </div>
+          }
+        />
+        <DetailRow
+          label="Razorpay Reference / ID"
+          value={
+            order.payment_id ? (
+              <span className="font-mono text-xs text-slate-800 dark:text-slate-200 break-all">{order.payment_id}</span>
+            ) : (
+              'Pending'
+            )
+          }
+        />
+        <DetailRow
+          label="Subtotal / Shipping / Total"
+          value={`${formatCurrency(order.subtotal ?? order.total_amount)} + ${formatCurrency(order.shipping_amount || 0)} = ${formatCurrency(order.total_amount)}`}
+        />
+        <DetailRow
+          label="Delivery Recipient & Address"
+          value={
+            <span>
+              {[
+                order.recipient_name,
+                order.recipient_phone,
+                order.recipient_address?.address_line_1,
+                order.recipient_address?.city,
+                order.recipient_address?.postal_code,
+              ]
+                .filter(Boolean)
+                .join(', ') || '—'}
+            </span>
+          }
+        />
+        {order.gift_message && <DetailRow label="Gift Message" value={order.gift_message} />}
         <DetailRow
           label="Live Tracking"
           value={

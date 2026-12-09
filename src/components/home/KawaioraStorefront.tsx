@@ -3,15 +3,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  DEFAULT_FREE_SHIPPING_THRESHOLD,
   DEFAULT_STOREFRONT_BRAND,
   DEFAULT_STOREFRONT_HERO,
   DEFAULT_STOREFRONT_PRODUCTS,
   DEFAULT_STOREFRONT_PROMO,
   LiveStorefrontData,
   OccasionName,
+  STANDARD_SHIPPING_FEE,
   StorefrontBrand,
   StorefrontProduct,
   StorefrontPromo,
+  calculateOrderTotals,
 } from '@/lib/storefront-defaults';
 import './KawaioraStorefront.css';
 
@@ -24,11 +27,88 @@ interface BagLine {
   quantity: number;
 }
 
+interface AppliedPromoState {
+  code: string;
+  discountType: string;
+  discountValue: number;
+  minSpend: number;
+}
+
+interface CompletedPaymentSummary {
+  orderId: string;
+  orderNumber: string;
+  paymentId: string;
+  receiptId: string;
+  method: string;
+  paymentStatus: string;
+  orderStatus: string;
+  totalAmount: number;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  items: Array<{
+    id: string;
+    name: string;
+    quantity: number;
+    price: number;
+    total_price: number;
+    image?: string;
+    custom_hamper?: {
+      name?: string;
+      message?: string;
+      parts?: Array<{ name: string }>;
+    } | null;
+  }>;
+}
+
 interface AuthSessionUser {
   id: string;
   name: string;
   email: string;
   role: string;
+}
+
+const RAZORPAY_CHECKOUT_JS = 'https://checkout.razorpay.com/v1/checkout.js';
+let razorpayLoaderPromise: Promise<void> | null = null;
+
+function loadRazorpayCheckoutScript(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Checkout requires a browser environment.'));
+  }
+  if ((window as any).Razorpay) {
+    return Promise.resolve();
+  }
+  if (razorpayLoaderPromise) {
+    return razorpayLoaderPromise;
+  }
+  razorpayLoaderPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${RAZORPAY_CHECKOUT_JS}"]`
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener(
+        'error',
+        () => {
+          razorpayLoaderPromise = null;
+          reject(new Error('Could not load Razorpay checkout script.'));
+        },
+        { once: true }
+      );
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = RAZORPAY_CHECKOUT_JS;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      razorpayLoaderPromise = null;
+      reject(new Error('Could not load Razorpay checkout script.'));
+    };
+    document.head.appendChild(script);
+  });
+  return razorpayLoaderPromise;
 }
 
 const OCCASION_NAMES: OccasionName[] = ['Birthday', 'Anniversary', 'Wedding'];
@@ -265,6 +345,9 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
   const brand = initialData?.brand ?? DEFAULT_STOREFRONT_BRAND;
   const promo = initialData !== undefined ? initialData.promo : DEFAULT_STOREFRONT_PROMO;
   const hero = initialData?.hero ?? DEFAULT_STOREFRONT_HERO;
+  const freeShippingThreshold =
+    initialData?.freeShippingThreshold ?? DEFAULT_FREE_SHIPPING_THRESHOLD;
+  const shippingFee = initialData?.shippingFee ?? STANDARD_SHIPPING_FEE;
 
   const waDigits = useMemo(() => toWhatsappDigits(brand.supportPhone), [brand.supportPhone]);
   const infoContent = useMemo(() => buildInfoContent(brand, waDigits), [brand, waDigits]);
@@ -358,6 +441,24 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
   const [deliveryChecking, setDeliveryChecking] = useState(false);
   const [trackOrderId, setTrackOrderId] = useState('');
 
+  // In-cart checkout & Razorpay state
+  const [checkoutName, setCheckoutName] = useState('');
+  const [checkoutPhone, setCheckoutPhone] = useState('');
+  const [checkoutEmail, setCheckoutEmail] = useState('');
+  const [checkoutAddress, setCheckoutAddress] = useState('');
+  const [checkoutCity, setCheckoutCity] = useState('');
+  const [checkoutPin, setCheckoutPin] = useState('');
+  const [checkoutGiftNote, setCheckoutGiftNote] = useState('');
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromoState | null>(null);
+  const [promoFeedback, setPromoFeedback] = useState('');
+  const [applyingPromo, setApplyingPromo] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const [checkoutStatus, setCheckoutStatus] = useState('');
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [completedPayment, setCompletedPayment] = useState<CompletedPaymentSummary | null>(null);
+  const completedPaymentRef = useRef<CompletedPaymentSummary | null>(null);
+
   // Lookbook carousel buttons
   const [prevDisabled, setPrevDisabled] = useState(true);
   const [nextDisabled, setNextDisabled] = useState(false);
@@ -400,6 +501,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
       view === 'builder' ||
       view === 'bag' ||
       view === 'review' ||
+      (view === 'payment-success' && Boolean(completedPaymentRef.current)) ||
       INFO_VIEWS.has(view) ||
       (view === 'buy' && productMap.has(id as ProductId) && (productMap.get(id as ProductId)?.stock ?? 0) > 0);
 
@@ -477,6 +579,8 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
         .then((data) => {
           if (data?.success && data?.user) {
             setAuthUser(data.user);
+            setCheckoutName((prev) => prev || data.user.name || '');
+            setCheckoutEmail((prev) => prev || data.user.email || '');
           }
         })
         .catch(() => {});
@@ -696,6 +800,338 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
     }
   };
 
+  const computeCheckoutPricing = useCallback(
+    (lines: BagLine[]) => {
+      const subtotal = lines.reduce((sum, line) => sum + lineUnit(line.parts) * line.quantity, 0);
+      let discountAmount = 0;
+      if (appliedPromo && subtotal >= appliedPromo.minSpend) {
+        discountAmount =
+          appliedPromo.discountType === 'percentage'
+            ? Math.round(subtotal * (appliedPromo.discountValue / 100))
+            : Math.round(appliedPromo.discountValue);
+      }
+      return calculateOrderTotals({
+        subtotal,
+        discountAmount,
+        freeShippingThreshold,
+        standardShippingFee: shippingFee,
+      });
+    },
+    [appliedPromo, freeShippingThreshold, lineUnit, shippingFee]
+  );
+
+  const handleApplyPromoCode = async (subtotal: number) => {
+    const code = promoCodeInput.trim().toUpperCase();
+    if (!code) {
+      setAppliedPromo(null);
+      setPromoFeedback('');
+      return;
+    }
+    setApplyingPromo(true);
+    setPromoFeedback('');
+    try {
+      const res = await fetch(`/api/discounts?code=${encodeURIComponent(code)}`);
+      const data = await res.json();
+      if (!res.ok || !data?.valid || !data?.data) {
+        setAppliedPromo(null);
+        setPromoFeedback(data?.error || 'Promo code is invalid or expired.');
+        return;
+      }
+      const d = data.data;
+      const minSpend = Number(d.min_spend || 0);
+      if (subtotal < minSpend) {
+        setAppliedPromo(null);
+        setPromoFeedback(`Minimum order of ${money(minSpend)} required for ${d.code}.`);
+        return;
+      }
+      setAppliedPromo({
+        code: String(d.code || code).toUpperCase(),
+        discountType: String(d.discount_type || 'percentage'),
+        discountValue: Number(d.discount_value ?? d.percentage ?? 0),
+        minSpend,
+      });
+      setPromoCodeInput(String(d.code || code).toUpperCase());
+      setPromoFeedback(`Code ${String(d.code || code).toUpperCase()} applied.`);
+    } catch {
+      setPromoFeedback('Could not check promo code right now.');
+    } finally {
+      setApplyingPromo(false);
+    }
+  };
+
+  const handleRazorpayCheckout = async (
+    e: React.FormEvent,
+    lines: BagLine[],
+    isDirectBuy: boolean
+  ) => {
+    e.preventDefault();
+    if (checkoutBusy || lines.length === 0) return;
+
+    const cleanName = checkoutName.trim();
+    const cleanPhone = checkoutPhone.trim();
+    const cleanEmail = checkoutEmail.trim();
+    const cleanAddr = checkoutAddress.trim();
+    const cleanCity = checkoutCity.trim();
+    const cleanPin = checkoutPin.trim();
+    const cleanNote = checkoutGiftNote.trim();
+
+    if (cleanName.length < 2) {
+      setCheckoutError('Please enter your full name.');
+      return;
+    }
+    if (cleanPhone.replace(/\D/g, '').length < 10) {
+      setCheckoutError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setCheckoutError('Please enter a valid email address.');
+      return;
+    }
+    if (cleanAddr.length < 5) {
+      setCheckoutError('Please enter your complete delivery street address.');
+      return;
+    }
+    if (cleanPin && !/^[1-9][0-9]{5}$/.test(cleanPin)) {
+      setCheckoutError('Please enter a valid 6-digit PIN code.');
+      return;
+    }
+
+    setCheckoutError('');
+    setCheckoutStatus('Creating your order...');
+    setCheckoutBusy(true);
+
+    try {
+      const apiItems = lines.map((line) => {
+        if (line.box || line.parts.length > 1) {
+          return {
+            name: lineName(line),
+            quantity: line.quantity,
+            custom_hamper: {
+              name: lineName(line),
+              message: line.note,
+              parts: line.parts.map((id) => {
+                const p = productMap.get(id)!;
+                return {
+                  product_id: p.dbId ?? p.id,
+                  slug: p.slug,
+                  name: p.name,
+                  quantity: 1,
+                };
+              }),
+            },
+          };
+        }
+        const p = productMap.get(line.parts[0])!;
+        return {
+          product_id: p.dbId ?? p.id,
+          slug: p.slug,
+          name: p.name,
+          quantity: line.quantity,
+        };
+      });
+
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `kaw_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+      const inlineNotes = lines
+        .map((l) => l.note)
+        .filter(Boolean)
+        .join(' | ');
+      const mergedGiftMessage = [cleanNote, inlineNotes].filter(Boolean).join(' · ');
+      const activePromoCode =
+        appliedPromo && computeCheckoutPricing(lines).subtotal >= appliedPromo.minSpend
+          ? appliedPromo.code
+          : '';
+
+      const orderRes = await fetch('/api/orders', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify({
+          customer_name: cleanName,
+          customer_email: cleanEmail,
+          customer_phone: cleanPhone,
+          recipient_name: cleanName,
+          recipient_phone: cleanPhone,
+          recipient_address: {
+            address_line_1: cleanAddr,
+            city: cleanCity,
+            postal_code: cleanPin,
+            country: 'India',
+          },
+          gift_message: mergedGiftMessage,
+          promo_code: activePromoCode,
+          payment_method: 'razorpay',
+          items: apiItems,
+        }),
+      });
+      const orderJson = await orderRes.json();
+      if (!orderRes.ok || !orderJson?.success || !orderJson?.data) {
+        throw new Error(orderJson?.error || 'Could not create your order. Please check your details.');
+      }
+
+      const savedOrder = orderJson.data;
+      setCheckoutStatus('Opening Razorpay payment...');
+
+      const rzpOrderRes = await fetch('/api/payments/razorpay/create-order', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: savedOrder.id,
+          amount: Math.round(Number(savedOrder.total_amount) * 100),
+          currency: 'INR',
+        }),
+      });
+      const rzpOrderJson = await rzpOrderRes.json();
+      if (!rzpOrderRes.ok || !rzpOrderJson?.success || !rzpOrderJson?.data?.order_id) {
+        throw new Error(rzpOrderJson?.error || 'Could not start Razorpay checkout.');
+      }
+
+      await loadRazorpayCheckoutScript();
+      const RazorpayCtor = (window as any).Razorpay;
+      if (!RazorpayCtor) {
+        throw new Error('Razorpay payment gateway failed to initialize.');
+      }
+
+      const {
+        order_id: razorpayOrderId,
+        amount,
+        currency,
+        key_id: keyId,
+        order_number: orderNumber,
+      } = rzpOrderJson.data;
+
+      const displayAddress = [cleanAddr, cleanCity, cleanPin].filter(Boolean).join(', ');
+
+      // Close top-layer native <dialog> before launching Razorpay overlay so Razorpay iframe is always on top
+      storePanelRef.current?.close();
+
+      const rzp = new RazorpayCtor({
+        key: keyId,
+        amount,
+        currency: currency || 'INR',
+        name: brand.brandName,
+        description: `Order #${orderNumber}`,
+        image: brand.logoUrl,
+        order_id: razorpayOrderId,
+        prefill: {
+          name: cleanName,
+          email: cleanEmail,
+          contact: cleanPhone,
+        },
+        theme: { color: '#61102a' },
+        modal: {
+          ondismiss: () => {
+            setCheckoutBusy(false);
+            setCheckoutStatus('');
+            setCheckoutError('Payment window was closed before finishing. Your bag is saved — click Pay to retry.');
+            if (storePanelRef.current && !storePanelRef.current.open) {
+              storePanelRef.current.showModal();
+            }
+          },
+        },
+        handler: async (rzpResponse: {
+          razorpay_payment_id: string;
+          razorpay_order_id: string;
+          razorpay_signature: string;
+        }) => {
+          setCheckoutStatus('Verifying your payment...');
+          if (storePanelRef.current && !storePanelRef.current.open) {
+            storePanelRef.current.showModal();
+          }
+          try {
+            const verifyRes = await fetch('/api/payments/razorpay/verify', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                order_id: savedOrder.id,
+                razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                razorpay_order_id: rzpResponse.razorpay_order_id,
+                razorpay_signature: rzpResponse.razorpay_signature,
+              }),
+            });
+            const verifyJson = await verifyRes.json();
+            if (!verifyRes.ok || !verifyJson?.success || !verifyJson?.data) {
+              throw new Error(verifyJson?.error || 'Payment verification failed.');
+            }
+
+            const summary: CompletedPaymentSummary = {
+              orderId: String(verifyJson.data.order_id || savedOrder.id),
+              orderNumber: String(verifyJson.data.order_number || orderNumber),
+              paymentId: String(verifyJson.data.payment_id || rzpResponse.razorpay_payment_id),
+              receiptId: String(
+                verifyJson.data.receipt?.receipt_id ||
+                  `REC-${String(rzpResponse.razorpay_payment_id).slice(-8).toUpperCase()}`
+              ),
+              method: String(verifyJson.data.receipt?.method || 'Razorpay'),
+              paymentStatus: 'paid',
+              orderStatus: 'confirmed',
+              totalAmount: Number(verifyJson.data.receipt?.amount ?? savedOrder.total_amount ?? 0),
+              customerName: cleanName,
+              customerEmail: cleanEmail,
+              customerPhone: cleanPhone,
+              deliveryAddress: displayAddress,
+              items: Array.isArray(verifyJson.data.items)
+                ? verifyJson.data.items
+                : savedOrder.items || [],
+            };
+
+            completedPaymentRef.current = summary;
+            setCompletedPayment(summary);
+            if (!isDirectBuy) {
+              setBag([]);
+              persistState([], wishes);
+            }
+            setAppliedPromo(null);
+            setPromoCodeInput('');
+            setPromoFeedback('');
+            setCheckoutStatus('');
+            setCheckoutError('');
+            setCheckoutBusy(false);
+            window.location.hash = 'payment-success';
+          } catch (verifyErr) {
+            setCheckoutBusy(false);
+            setCheckoutStatus('');
+            setCheckoutError(
+              verifyErr instanceof Error
+                ? verifyErr.message
+                : 'Payment was deducted, but verification hit an error. Contact support with your Payment ID.'
+            );
+          }
+        },
+      });
+
+      rzp.on('payment.failed', (failRes: any) => {
+        setCheckoutBusy(false);
+        setCheckoutStatus('');
+        setCheckoutError(
+          failRes?.error?.description || 'Payment did not complete. Please try again.'
+        );
+        if (storePanelRef.current && !storePanelRef.current.open) {
+          storePanelRef.current.showModal();
+        }
+      });
+
+      rzp.open();
+    } catch (err) {
+      setCheckoutBusy(false);
+      setCheckoutStatus('');
+      setCheckoutError(
+        err instanceof Error ? err.message : 'Unable to process checkout right now.'
+      );
+      if (storePanelRef.current && !storePanelRef.current.open) {
+        storePanelRef.current.showModal();
+      }
+    }
+  };
+
   // Compute panel view content
   const activeView = hashRoute.view;
   const activeId = hashRoute.id;
@@ -718,8 +1154,12 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
   } else if (effectiveView === 'builder') {
     panelHeading = 'Build your box';
   } else if (effectiveView === 'bag') {
-    panelHeading = 'Your bag';
-  } else if (effectiveView === 'review' || (effectiveView === 'buy' && productMap.has(activeId as ProductId))) {
+    panelHeading = bag.length > 0 ? 'Your bag & checkout' : 'Your bag';
+  } else if (effectiveView === 'buy' && productMap.has(activeId as ProductId)) {
+    panelHeading = `Checkout · ${productMap.get(activeId as ProductId)!.name}`;
+  } else if (effectiveView === 'payment-success') {
+    panelHeading = 'Payment complete';
+  } else if (effectiveView === 'review') {
     panelHeading = 'Review your request';
   } else if (infoContent[infoKey]) {
     panelHeading = infoContent[infoKey].title;
@@ -730,7 +1170,194 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
     searchWords.every((w) => (p.name + ' ' + p.words).toLowerCase().includes(w))
   );
 
-  const bagSubtotal = bag.reduce((sum, line) => sum + lineUnit(line.parts) * line.quantity, 0);
+  const renderCheckoutArea = (lines: BagLine[], isDirectBuy: boolean) => {
+    const totals = computeCheckoutPricing(lines);
+    return (
+      <div className="checkout-box" data-checkout-area="razorpay">
+        <h3 className="checkout-heading">Checkout with Razorpay</h3>
+
+        <div className="promo-row">
+          <input
+            aria-label="Promo code"
+            disabled={checkoutBusy}
+            onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+            placeholder={promo ? `Promo code (try ${promo.code})` : 'Promo code (optional)'}
+            type="text"
+            value={promoCodeInput}
+          />
+          {appliedPromo ? (
+            <button
+              disabled={checkoutBusy}
+              onClick={() => {
+                setAppliedPromo(null);
+                setPromoCodeInput('');
+                setPromoFeedback('Promo code removed.');
+              }}
+              type="button"
+            >
+              Remove
+            </button>
+          ) : (
+            <button
+              disabled={applyingPromo || checkoutBusy}
+              onClick={() => handleApplyPromoCode(totals.subtotal)}
+              type="button"
+            >
+              {applyingPromo ? 'Checking...' : 'Apply'}
+            </button>
+          )}
+        </div>
+        {promoFeedback ? (
+          <p className="small" role="status">
+            {promoFeedback}
+          </p>
+        ) : null}
+
+        <div className="checkout-summary">
+          <div className="checkout-row">
+            <span>Gift subtotal</span>
+            <span>{money(totals.subtotal)}</span>
+          </div>
+          {totals.discountAmount > 0 && appliedPromo ? (
+            <div className="checkout-row">
+              <span>Promo ({appliedPromo.code})</span>
+              <span>−{money(totals.discountAmount)}</span>
+            </div>
+          ) : null}
+          <div className="checkout-row">
+            <span>Delivery ({money(freeShippingThreshold)}+ free)</span>
+            <span>{totals.shippingAmount === 0 ? 'Free' : money(totals.shippingAmount)}</span>
+          </div>
+          <div className="checkout-row total-row">
+            <span>Total to pay</span>
+            <strong>{money(totals.totalAmount)}</strong>
+          </div>
+        </div>
+
+        <form onSubmit={(e) => handleRazorpayCheckout(e, lines, isDirectBuy)}>
+          <label className="field">
+            Full name
+            <input
+              autoComplete="name"
+              disabled={checkoutBusy}
+              onChange={(e) => setCheckoutName(e.target.value)}
+              placeholder="Recipient or buyer full name"
+              required
+              type="text"
+              value={checkoutName}
+            />
+          </label>
+          <div className="checkout-grid">
+            <label className="field">
+              Phone number
+              <input
+                autoComplete="tel"
+                disabled={checkoutBusy}
+                onChange={(e) => setCheckoutPhone(e.target.value)}
+                placeholder="10-digit mobile number"
+                required
+                type="tel"
+                value={checkoutPhone}
+              />
+            </label>
+            <label className="field">
+              Email address
+              <input
+                autoComplete="email"
+                disabled={checkoutBusy}
+                onChange={(e) => setCheckoutEmail(e.target.value)}
+                placeholder="you@example.com"
+                required
+                type="email"
+                value={checkoutEmail}
+              />
+            </label>
+          </div>
+          <label className="field">
+            Delivery address
+            <textarea
+              autoComplete="street-address"
+              disabled={checkoutBusy}
+              onChange={(e) => setCheckoutAddress(e.target.value)}
+              placeholder="House / Flat no., Street, Locality"
+              required
+              rows={2}
+              value={checkoutAddress}
+            />
+          </label>
+          <div className="checkout-grid">
+            <label className="field">
+              City
+              <input
+                autoComplete="address-level2"
+                disabled={checkoutBusy}
+                onChange={(e) => setCheckoutCity(e.target.value)}
+                placeholder="e.g. Prayagraj"
+                type="text"
+                value={checkoutCity}
+              />
+            </label>
+            <label className="field">
+              PIN code
+              <input
+                autoComplete="postal-code"
+                disabled={checkoutBusy}
+                inputMode="numeric"
+                maxLength={6}
+                onChange={(e) => setCheckoutPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="e.g. 211001"
+                type="text"
+                value={checkoutPin}
+              />
+            </label>
+          </div>
+          <label className="field">
+            Personal gift message (optional)
+            <input
+              disabled={checkoutBusy}
+              maxLength={200}
+              onChange={(e) => setCheckoutGiftNote(e.target.value)}
+              placeholder="Handwritten note included in your box"
+              type="text"
+              value={checkoutGiftNote}
+            />
+          </label>
+
+          {checkoutError ? (
+            <p className="checkout-error" role="alert">
+              {checkoutError}
+            </p>
+          ) : null}
+          {checkoutStatus ? (
+            <p className="small" role="status">
+              {checkoutStatus}
+            </p>
+          ) : null}
+
+          <button className="primary pay-btn" disabled={checkoutBusy} type="submit">
+            {checkoutBusy
+              ? checkoutStatus || 'Processing payment...'
+              : `Pay ${money(totals.totalAmount)} with Razorpay`}
+          </button>
+          <p className="checkout-note">
+            Secure payment powered by Razorpay (UPI, Cards, NetBanking &amp; Wallets).
+          </p>
+        </form>
+
+        <div className="choices">
+          {isDirectBuy ? (
+            <a className="inline" href={`#product/${activeId}`}>
+              Back to product
+            </a>
+          ) : (
+            <a className="inline" href="#review">
+              Need help? Order via WhatsApp
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   const renderListings = (items: StorefrontProduct[]) =>
     items.map((p) => (
@@ -1596,64 +2223,137 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
               </>
             ) : (
               <>
-                {bag.map((line, i) => (
-                  <article className="bagline" key={`${line.parts.join('-')}-${line.box}-${line.note}-${i}`}>
-                    <strong>{lineName(line)}</strong>
-                    {line.note ? <p className="small">Gift note · {line.note}</p> : null}
-                    <p>{money(lineUnit(line.parts) * line.quantity)}</p>
-                    <div className="qty">
-                      <button
-                        aria-label="Decrease quantity"
-                        data-change="-1"
-                        data-line={i}
-                        onClick={() => changeLineQty(i, -1)}
-                        type="button"
-                      >
-                        −
-                      </button>
-                      <span>Qty {line.quantity}</span>
-                      <button
-                        aria-label="Increase quantity"
-                        data-change="1"
-                        data-line={i}
-                        disabled={line.quantity >= 99}
-                        onClick={() => changeLineQty(i, 1)}
-                        type="button"
-                      >
-                        +
-                      </button>
-                      <button
-                        className="inline remove"
-                        data-remove={i}
-                        onClick={() => removeBagLine(i)}
-                        type="button"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </article>
-                ))}
-                <p className="total">
-                  Gift subtotal <strong>{money(bagSubtotal)}</strong>
-                </p>
-                <p className="small">
-                  Kawaiora confirms stock, packaging, delivery and the final price before payment.
-                </p>
-                <a className="primary more" href="#review">
-                  Review order request
-                </a>
+                <div className="bag-items">
+                  {bag.map((line, i) => (
+                    <article className="bagline" key={`${line.parts.join('-')}-${line.box}-${line.note}-${i}`}>
+                      <strong>{lineName(line)}</strong>
+                      {line.note ? <p className="small">Gift note · {line.note}</p> : null}
+                      <p>{money(lineUnit(line.parts) * line.quantity)}</p>
+                      <div className="qty">
+                        <button
+                          aria-label="Decrease quantity"
+                          data-change="-1"
+                          data-line={i}
+                          disabled={checkoutBusy}
+                          onClick={() => changeLineQty(i, -1)}
+                          type="button"
+                        >
+                          −
+                        </button>
+                        <span>Qty {line.quantity}</span>
+                        <button
+                          aria-label="Increase quantity"
+                          data-change="1"
+                          data-line={i}
+                          disabled={checkoutBusy || line.quantity >= 99}
+                          onClick={() => changeLineQty(i, 1)}
+                          type="button"
+                        >
+                          +
+                        </button>
+                        <button
+                          className="inline remove"
+                          data-remove={i}
+                          disabled={checkoutBusy}
+                          onClick={() => removeBagLine(i)}
+                          type="button"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                {renderCheckoutArea(bag, false)}
               </>
             ))}
 
-          {(effectiveView === 'review' ||
-            (effectiveView === 'buy' && productMap.has(activeId as ProductId) && (productMap.get(activeId as ProductId)?.stock ?? 0) > 0)) && (() => {
-            const direct = effectiveView === 'buy';
-            const items: BagLine[] = direct
-              ? [{ parts: [activeId as ProductId], quantity: 1, note: '', box: false }]
-              : bag;
-            const returnLink = direct ? `#product/${activeId}` : '#bag';
-            const returnLabel = direct ? 'Back to product' : 'Edit bag';
-            const message = buildOrderMessage(items);
+          {effectiveView === 'buy' &&
+            productMap.has(activeId as ProductId) &&
+            (productMap.get(activeId as ProductId)?.stock ?? 0) > 0 && (() => {
+              const p = productMap.get(activeId as ProductId)!;
+              const directLines: BagLine[] = [{ parts: [p.id], quantity: 1, note: '', box: false }];
+              return (
+                <>
+                  <div className="bag-items">
+                    <article className="bagline">
+                      <strong>{p.name}</strong>
+                      <p>{money(p.price)} · Qty 1</p>
+                    </article>
+                  </div>
+                  {renderCheckoutArea(directLines, true)}
+                </>
+              );
+            })()}
+
+          {effectiveView === 'payment-success' && completedPayment && (
+            <div className="payment-done" id="payment-confirmation">
+              <div className="payment-banner" role="status">
+                <strong>Payment Done ✓</strong>
+                Your payment was received and your order #{completedPayment.orderNumber} is confirmed with Kawaiora.
+              </div>
+
+              <div className="receipt-card">
+                <div className="checkout-row">
+                  <span>Order number</span>
+                  <strong>#{completedPayment.orderNumber}</strong>
+                </div>
+                <div className="checkout-row">
+                  <span>Payment status</span>
+                  <strong>Paid</strong>
+                </div>
+                <div className="checkout-row">
+                  <span>Payment method</span>
+                  <span>{completedPayment.method}</span>
+                </div>
+                <div className="checkout-row">
+                  <span>Razorpay Payment ID</span>
+                  <span>{completedPayment.paymentId}</span>
+                </div>
+                <div className="checkout-row">
+                  <span>Receipt</span>
+                  <span>{completedPayment.receiptId}</span>
+                </div>
+                <div className="checkout-row total-row">
+                  <span>Amount paid</span>
+                  <strong>{money(completedPayment.totalAmount)}</strong>
+                </div>
+              </div>
+
+              <div className="receipt-card">
+                <strong>Ordered products</strong>
+                {completedPayment.items.map((item, idx) => (
+                  <div className="receipt-item" key={`${item.id}-${idx}`}>
+                    <div>
+                      <strong>{item.name}</strong>
+                      <p className="small">Qty {item.quantity}</p>
+                      {item.custom_hamper?.parts?.length ? (
+                        <p className="small">
+                          Includes: {item.custom_hamper.parts.map((pt) => pt.name).join(', ')}
+                        </p>
+                      ) : null}
+                    </div>
+                    <strong>{money(item.total_price)}</strong>
+                  </div>
+                ))}
+                {completedPayment.deliveryAddress ? (
+                  <p className="small">Delivering to: {completedPayment.deliveryAddress}</p>
+                ) : null}
+              </div>
+
+              <div className="choices">
+                <a className="primary" href="#shop">
+                  Continue shopping
+                </a>
+                <button className="inline" onClick={goHome} type="button">
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+
+          {effectiveView === 'review' && (() => {
+            const message = buildOrderMessage(bag);
             const url = new URL(`https://wa.me/${waDigits}`);
             url.searchParams.set('text', message);
             return (
@@ -1666,8 +2366,8 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                   <a className="primary" href={url.href} rel="noopener" target="_blank">
                     Continue to WhatsApp
                   </a>
-                  <a className="inline" href={returnLink}>
-                    {returnLabel}
+                  <a className="inline" href="#bag">
+                    Back to bag &amp; checkout
                   </a>
                 </div>
               </>

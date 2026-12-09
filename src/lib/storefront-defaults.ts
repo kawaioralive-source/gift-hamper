@@ -46,6 +46,38 @@ export interface LiveStorefrontData {
   brand: StorefrontBrand;
   promo: StorefrontPromo | null;
   hero: StorefrontHero;
+  freeShippingThreshold: number;
+  shippingFee: number;
+}
+
+export const DEFAULT_FREE_SHIPPING_THRESHOLD = 1999;
+export const STANDARD_SHIPPING_FEE = 99;
+
+export function calculateOrderTotals({
+  subtotal,
+  discountAmount = 0,
+  freeShippingThreshold = DEFAULT_FREE_SHIPPING_THRESHOLD,
+  standardShippingFee = STANDARD_SHIPPING_FEE,
+}: {
+  subtotal: number;
+  discountAmount?: number;
+  freeShippingThreshold?: number;
+  standardShippingFee?: number;
+}) {
+  const safeSubtotal = Math.max(0, Math.round(Number(subtotal) || 0));
+  const safeDiscount = Math.min(safeSubtotal, Math.max(0, Math.round(Number(discountAmount) || 0)));
+  const discountedSubtotal = Math.max(0, safeSubtotal - safeDiscount);
+  const shippingAmount =
+    safeSubtotal <= 0 || discountedSubtotal >= freeShippingThreshold ? 0 : standardShippingFee;
+  const totalAmount = Math.max(discountedSubtotal > 0 ? 1 : 0, discountedSubtotal + shippingAmount);
+
+  return {
+    subtotal: safeSubtotal,
+    discountAmount: safeDiscount,
+    discountedSubtotal,
+    shippingAmount,
+    totalAmount,
+  };
 }
 
 export const DEFAULT_STOREFRONT_PRODUCTS: StorefrontProduct[] = [

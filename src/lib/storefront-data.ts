@@ -2,12 +2,14 @@ import { createAdminClient, isSupabaseAdminOffline } from '@/lib/supabase/admin'
 import { querySqlite } from '@/lib/sqlite';
 import { isSafeMediaUrl } from '@/lib/sanitize';
 import {
+  DEFAULT_FREE_SHIPPING_THRESHOLD,
   DEFAULT_STOREFRONT_BRAND,
   DEFAULT_STOREFRONT_HERO,
   DEFAULT_STOREFRONT_PRODUCTS,
   DEFAULT_STOREFRONT_PROMO,
   LiveStorefrontData,
   OccasionName,
+  STANDARD_SHIPPING_FEE,
   StorefrontBrand,
   StorefrontHero,
   StorefrontProduct,
@@ -156,6 +158,8 @@ export async function getLiveStorefrontData(): Promise<LiveStorefrontData> {
         brand: DEFAULT_STOREFRONT_BRAND,
         promo: discRows.length > 0 ? normalizePromo(discRows) : null,
         hero: DEFAULT_STOREFRONT_HERO,
+        freeShippingThreshold: DEFAULT_FREE_SHIPPING_THRESHOLD,
+        shippingFee: STANDARD_SHIPPING_FEE,
       };
     }
 
@@ -234,7 +238,31 @@ export async function getLiveStorefrontData(): Promise<LiveStorefrontData> {
         : DEFAULT_STOREFRONT_HERO.imageUrl,
     };
 
-    return { products, brand, promo, hero };
+    const storedSiteImages = homeRow?.site_images_data
+      ? typeof homeRow.site_images_data === 'string'
+        ? (() => {
+            try {
+              return JSON.parse(homeRow.site_images_data);
+            } catch {
+              return null;
+            }
+          })()
+        : homeRow.site_images_data
+      : null;
+    const rawThreshold = Number(storedSiteImages?.store_settings?.free_shipping_threshold);
+    const freeShippingThreshold =
+      Number.isFinite(rawThreshold) && rawThreshold > 0
+        ? rawThreshold
+        : DEFAULT_FREE_SHIPPING_THRESHOLD;
+
+    return {
+      products,
+      brand,
+      promo,
+      hero,
+      freeShippingThreshold,
+      shippingFee: STANDARD_SHIPPING_FEE,
+    };
   } catch (error) {
     console.error('Failed to load live storefront data:', error);
     return {
@@ -242,6 +270,8 @@ export async function getLiveStorefrontData(): Promise<LiveStorefrontData> {
       brand: DEFAULT_STOREFRONT_BRAND,
       promo: DEFAULT_STOREFRONT_PROMO,
       hero: DEFAULT_STOREFRONT_HERO,
+      freeShippingThreshold: DEFAULT_FREE_SHIPPING_THRESHOLD,
+      shippingFee: STANDARD_SHIPPING_FEE,
     };
   }
 }

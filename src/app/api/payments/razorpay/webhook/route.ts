@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { finalizePaidOrder, formatRazorpayMethod } from '@/lib/razorpay-order-settlement';
 import { createHmac, timingSafeEqual } from 'crypto';
 
 export const dynamic = 'force-dynamic';
@@ -57,19 +58,16 @@ export async function POST(request: NextRequest) {
     if (!order) return NextResponse.json({ success: true, received: true });
 
     if (event === 'payment.captured' || event === 'order.paid') {
-      if (String(order.payment_status || '').toLowerCase() !== 'paid') {
-        const method = payment?.method === 'upi' ? 'UPI'
-          : payment?.method === 'card' ? 'Card'
-          : payment?.method === 'netbanking' ? 'Net banking'
-          : String(payment?.method || order.payment_method || 'Razorpay');
-        const { error } = await supabase.from('orders').update({
-          payment_status: 'paid',
-          order_status: 'confirmed',
-          payment_id: paymentId || order.payment_id,
-          payment_method: method,
-          payment_details: payment ? JSON.stringify(payment) : order.payment_details,
-        }).eq('id', order.id);
-        if (error) throw error;
+      const effectivePaymentId = String(paymentId || order.payment_id || razorpayOrderId || '');
+      const method = formatRazorpayMethod(payment?.method || order.payment_method);
+      if (effectivePaymentId && String(order.payment_status || '').toLowerCase() !== 'paid') {
+        await finalizePaidOrder({
+          order,
+          paymentId: effectivePaymentId,
+          razorpayOrderId: razorpayOrderId || null,
+          paymentMethod: method,
+          paymentPayload: payment,
+        });
       }
       await clearOrderCart(supabase, order);
     } else if (event === 'payment.failed' && String(order.payment_status || '').toLowerCase() !== 'paid') {
