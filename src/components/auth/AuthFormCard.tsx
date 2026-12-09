@@ -18,6 +18,26 @@ interface AuthFormCardProps {
   initialMode: 'login' | 'register';
 }
 
+export function AuthPageShell({ initialMode }: AuthFormCardProps) {
+  return (
+    <div className="min-h-screen flex flex-col bg-[#fff9f1]">
+      <header className="w-full border-b border-[#d7b7ad]/60 bg-[#fffaf4] px-5 py-3.5">
+        <div className="max-w-5xl mx-auto flex items-center justify-between">
+          <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-[#72051b] hover:underline">
+            <img src="/images/storefront/wordmark.png" alt="Kawaiora" className="h-7 w-auto object-contain" />
+          </Link>
+          <Link href="/" className="text-xs font-semibold text-[#72051b] hover:underline">
+            ← Back to store
+          </Link>
+        </div>
+      </header>
+      <main className="flex-1 flex items-center justify-center py-10 sm:py-16 px-4">
+        <AuthFormCard initialMode={initialMode} />
+      </main>
+    </div>
+  );
+}
+
 export function AuthFormCard({ initialMode }: AuthFormCardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -89,8 +109,12 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
         if (res.ok && data.success) {
           toast.success(`Welcome back, ${data.user?.name || 'Customer'}!`);
           window.dispatchEvent(new Event('auth-change'));
-          const defaultPath = data.user?.role === 'admin' ? '/admin' : '/orders';
-          const targetPath = redirectParam && redirectParam.startsWith('/') ? redirectParam : defaultPath;
+          const defaultPath = data.user?.role === 'admin' ? '/admin' : '/';
+          const isSafeRedirect =
+            Boolean(redirectParam) &&
+            redirectParam.startsWith('/') &&
+            !redirectParam.startsWith('//');
+          const targetPath = isSafeRedirect ? redirectParam : defaultPath;
           window.location.href = targetPath;
         } else {
           toast.error(data.error || 'Invalid email or password');
@@ -107,7 +131,11 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
         if (res.ok && data.success) {
           toast.success(`Welcome to ${brand.brand_name}! Account created.`);
           window.dispatchEvent(new Event('auth-change'));
-          const targetPath = redirectParam && redirectParam.startsWith('/') ? redirectParam : '/';
+          const isSafeRedirect =
+            Boolean(redirectParam) &&
+            redirectParam.startsWith('/') &&
+            !redirectParam.startsWith('//');
+          const targetPath = isSafeRedirect ? redirectParam : '/';
           window.location.href = targetPath;
         } else {
           toast.error(data.error || 'Failed to create account');
@@ -260,10 +288,10 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
                 </label>
                 {mode === 'login' && (
                   <Link
-                    href="/forgot-password"
-                    className="text-[11px] text-rose-600 hover:text-rose-700 font-semibold hover:underline"
+                    href="/#contact"
+                    className="text-[11px] text-[#72051b] hover:underline font-semibold"
                   >
-                    Forgot password?
+                    Need help signing in?
                   </Link>
                 )}
               </div>
@@ -329,11 +357,11 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
                 />
                 <span>
                   I agree to the{' '}
-                  <Link href="/terms" className="text-rose-600 underline">
+                  <Link href="/#terms" className="text-[#72051b] underline">
                     Terms of Service
                   </Link>{' '}
                   and{' '}
-                  <Link href="/privacy" className="text-rose-600 underline">
+                  <Link href="/#privacy" className="text-[#72051b] underline">
                     Privacy Policy
                   </Link>
                 </span>

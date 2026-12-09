@@ -2,7 +2,22 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Providers } from './providers';
 import { Toaster } from 'react-hot-toast';
-import { OrganizationStructuredData, WebSiteStructuredData } from '@/components/seo/StructuredData';
+
+const organizationSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'Kawaiora',
+  url: 'https://www.kawaiora.in',
+  logo: 'https://www.kawaiora.in/images/storefront/wordmark.png',
+  contactPoint: [
+    {
+      '@type': 'ContactPoint',
+      telephone: '+91-98935-50915',
+      contactType: 'customer service',
+      availableLanguage: ['English', 'Hindi'],
+    },
+  ],
+};
 
 const getMetadataBaseUrl = () => {
   try {
@@ -35,23 +50,23 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'en_IN',
     url: '/',
-    siteName: 'Kawaiora Hampers',
-    title: 'Kawaiora Hampers | Premium Gift Hampers for Every Occasion',
-    description: 'Discover thoughtfully curated artisan gift hampers for birthdays, anniversaries, weddings, corporate gifting, and more.',
+    siteName: 'Kawaiora',
+    title: 'Kawaiora · Gift hampers and keepsakes',
+    description: 'Curated gift hampers, jewellery keepsakes and personalised gift boxes from Prayagraj, with delivery across India.',
     images: [
       {
-        url: '/og-image.jpg',
+        url: '/images/storefront/hero-desktop.jpg',
         width: 1200,
         height: 630,
-        alt: 'Kawaiora Hampers',
+        alt: 'Kawaiora · Gift hampers and keepsakes',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Kawaiora Hampers',
-    description: 'Premium gift hampers for every occasion',
-    images: ['/og-image.jpg'],
+    title: 'Kawaiora · Gift hampers and keepsakes',
+    description: 'Gift hampers and keepsakes delivered across India.',
+    images: ['/images/storefront/hero-desktop.jpg'],
   },
   robots: {
     index: true,
@@ -72,7 +87,6 @@ export const metadata: Metadata = {
     shortcut: '/favicon.ico',
     apple: '/apple-touch-icon.png',
   },
-  manifest: '/site.webmanifest',
 };
 
 export const viewport: Viewport = {
@@ -94,11 +108,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://images.unsplash.com" />
-        <OrganizationStructuredData />
-        <WebSiteStructuredData />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+        />
       </head>
       <body className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased">
         <Providers>

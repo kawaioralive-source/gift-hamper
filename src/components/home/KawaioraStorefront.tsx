@@ -248,6 +248,102 @@ function AnnouncementGroup({ hidden = false }: { hidden?: boolean }) {
   );
 }
 
+const INFO_VIEWS = new Set([
+  'delivery',
+  'shipping',
+  'about',
+  'returns',
+  'privacy',
+  'terms',
+  'corporate',
+  'track',
+  'contact',
+]);
+
+const INFO_CONTENT: Record<
+  string,
+  {
+    title: string;
+    paragraphs: string[];
+    primaryCta?: { label: string; href: string; external?: boolean };
+  }
+> = {
+  delivery: {
+    title: 'Delivery & shipping',
+    paragraphs: [
+      'Most hampers dispatch within 24–48 hours from Prayagraj, Uttar Pradesh. Standard pan-India courier delivery typically arrives within 3–6 working days depending on your destination.',
+      'Kawaiora confirms stock, luxury ribbon packaging, delivery availability, and exact courier charges before you complete payment.',
+    ],
+    primaryCta: { label: 'Build a gift box', href: '#builder' },
+  },
+  about: {
+    title: 'About Kawaiora',
+    paragraphs: [
+      'Little things. Bigger happiness. Kawaiora crafts thoughtful gift hampers, keepsake jewellery boxes, and custom gifting suites designed to arrive ready to gift.',
+      'Every hamper is packed in-house in Prayagraj with signature wine-and-ivory presentation and optional handwritten gift notes.',
+    ],
+    primaryCta: { label: 'Shop gifts', href: '#shop' },
+  },
+  returns: {
+    title: 'Returns & refunds',
+    paragraphs: [
+      'If an item arrives damaged or incorrect, share an unboxing photo with Kawaiora on WhatsApp or email within 48 hours of delivery for a prompt replacement or refund.',
+      'Personalised gift notes and custom-curated hamper combinations are prepared to order and reviewed with you prior to dispatch.',
+    ],
+    primaryCta: {
+      label: 'Contact support on WhatsApp',
+      href: 'https://wa.me/919893550915?text=Hello%20Kawaiora%2C%20I%20need%20help%20with%20a%20return%20or%20refund.',
+      external: true,
+    },
+  },
+  privacy: {
+    title: 'Privacy policy',
+    paragraphs: [
+      'Kawaiora collects only the contact, recipient, and delivery details required to prepare and deliver your gift hamper or process your inquiry.',
+      'Your bag and wishlist stay saved on your device locally until you choose to send a request or sign in. We never sell customer data to third parties.',
+    ],
+    primaryCta: { label: 'Back to store', href: '#top' },
+  },
+  terms: {
+    title: 'Terms of service',
+    paragraphs: [
+      'Product prices listed are inclusive of curated presentation unless custom corporate quantities or express couriers are requested.',
+      'All custom box orders and estimated keepsake prices are confirmed with exact stock availability and shipping fees before payment.',
+    ],
+    primaryCta: { label: 'Shop gifts', href: '#shop' },
+  },
+  corporate: {
+    title: 'Corporate & bulk gifting',
+    paragraphs: [
+      'Planning client welcome kits, festive employee hampers, or wedding favour boxes? Kawaiora handles custom branding, curated inserts, and multi-address dispatch across India.',
+      'Share your quantity, budget per box, and target delivery date on WhatsApp for a tailored proposal.',
+    ],
+    primaryCta: {
+      label: 'Request bulk quote on WhatsApp',
+      href: 'https://wa.me/919893550915?text=Hello%20Kawaiora%2C%20I%20would%20like%20a%20quote%20for%20corporate%20%2F%20bulk%20gifting.',
+      external: true,
+    },
+  },
+  track: {
+    title: 'Track an order',
+    paragraphs: [
+      'Enter your Kawaiora order ID or registered phone number to check live courier status directly with Kawaiora on WhatsApp.',
+    ],
+  },
+  contact: {
+    title: 'Contact Kawaiora',
+    paragraphs: [
+      'Have a question about jewellery care, gift combinations, custom notes, or delivery timelines? Reach Kawaiora directly:',
+      'Phone & WhatsApp: +91 98935 50915 · Email: kawaioralive@gmail.com · Prayagraj, Uttar Pradesh, India.',
+    ],
+    primaryCta: {
+      label: 'Message on WhatsApp',
+      href: 'https://wa.me/919893550915',
+      external: true,
+    },
+  },
+};
+
 export function KawaioraStorefront() {
   const [bag, setBag] = useState<BagLine[]>([]);
   const [wishes, setWishes] = useState<ProductId[]>([]);
@@ -264,6 +360,10 @@ export function KawaioraStorefront() {
   const [builderParts, setBuilderParts] = useState<ProductId[]>([]);
   const [builderNote, setBuilderNote] = useState('');
   const [builderStatus, setBuilderStatus] = useState('');
+  const [deliveryPin, setDeliveryPin] = useState('');
+  const [deliveryCheckStatus, setDeliveryCheckStatus] = useState('');
+  const [deliveryChecking, setDeliveryChecking] = useState(false);
+  const [trackOrderId, setTrackOrderId] = useState('');
 
   // Lookbook carousel buttons
   const [prevDisabled, setPrevDisabled] = useState(true);
@@ -307,6 +407,7 @@ export function KawaioraStorefront() {
       view === 'builder' ||
       view === 'bag' ||
       view === 'review' ||
+      INFO_VIEWS.has(view) ||
       (view === 'buy' && PRODUCT_MAP.has(id as ProductId));
 
     if (!isPanelView) {
@@ -576,10 +677,37 @@ export function KawaioraStorefront() {
     window.dispatchEvent(new Event('auth-change'));
   };
 
+  const handleDeliveryPinCheck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPin = deliveryPin.trim();
+    if (!/^[1-9][0-9]{5}$/.test(cleanPin)) {
+      setDeliveryCheckStatus('Enter a valid 6-digit Indian PIN code.');
+      return;
+    }
+    setDeliveryChecking(true);
+    setDeliveryCheckStatus('');
+    try {
+      const res = await fetch(`/api/delivery/check?pincode=${encodeURIComponent(cleanPin)}`);
+      const data = await res.json();
+      if (data?.serviceable) {
+        const place = [data.city, data.state].filter(Boolean).join(', ');
+        const eta = data.estimated_days ? ` · Est. ${data.estimated_days} working days` : '';
+        setDeliveryCheckStatus(`Delivery available to ${place || cleanPin}${eta}.`);
+      } else {
+        setDeliveryCheckStatus(data?.message || 'Confirm delivery availability for this PIN on WhatsApp.');
+      }
+    } catch {
+      setDeliveryCheckStatus('Unable to check PIN right now. Please confirm on WhatsApp.');
+    } finally {
+      setDeliveryChecking(false);
+    }
+  };
+
   // Compute panel view content
   const activeView = hashRoute.view;
   const activeId = hashRoute.id;
   const effectiveView = activeView === 'review' && bag.length === 0 ? 'bag' : activeView;
+  const infoKey = effectiveView === 'shipping' ? 'delivery' : effectiveView;
 
   let panelHeading = '';
   if (effectiveView === 'shop' || effectiveView === 'occasion') {
@@ -600,6 +728,8 @@ export function KawaioraStorefront() {
     panelHeading = 'Your bag';
   } else if (effectiveView === 'review' || (effectiveView === 'buy' && PRODUCT_MAP.has(activeId as ProductId))) {
     panelHeading = 'Review your request';
+  } else if (INFO_CONTENT[infoKey]) {
+    panelHeading = INFO_CONTENT[infoKey].title;
   }
 
   const searchWords = panelQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -653,9 +783,9 @@ export function KawaioraStorefront() {
               <a href="#builder">Build a box</a>
             </div>
           </details>
-          <Link className="delivery" href="/shipping">
+          <a className="delivery" href="#delivery">
             Delivery info
-          </Link>
+          </a>
         </nav>
 
         <div className="tools">
@@ -1085,7 +1215,7 @@ export function KawaioraStorefront() {
             <summary>Can I wear the bracelet every day?</summary>
             <p>
               Take it off before swimming, showering or exercising. For details about the finish of
-              a particular piece, <Link href="/contact">ask Kawaiora</Link>.
+              a particular piece, <a href="#contact">ask Kawaiora</a>.
             </p>
           </details>
           <details>
@@ -1107,7 +1237,7 @@ export function KawaioraStorefront() {
             <p>
               Delivery depends on the destination and the gifts you select. Include your PIN code
               when requesting an estimate. For an existing order, use{' '}
-              <Link href="/track">order tracking</Link>.
+              <a href="#track">order tracking</a>.
             </p>
           </details>
           <details>
@@ -1170,7 +1300,7 @@ export function KawaioraStorefront() {
             </section>
             <section id="offer-info">
               <h3>Reviews &amp; offers</h3>
-              <Link href="/products/bloom-hamper">Bloom Hamper reviews</Link>
+              <a href="#product/bloom">Bloom Hamper reviews</a>
               <p>
                 Welcome code
                 <br />
@@ -1186,13 +1316,13 @@ export function KawaioraStorefront() {
             </section>
             <section>
               <h3>Quick links</h3>
-              <Link href="/about">About us</Link>
-              <Link href="/shipping">Shipping</Link>
-              <Link href="/returns">Returns &amp; refunds</Link>
-              <Link href="/privacy">Privacy policy</Link>
-              <Link href="/terms">Terms of service</Link>
-              <Link href="/corporate">Corporate gifting</Link>
-              <Link href="/track">Track an order</Link>
+              <a href="#about">About us</a>
+              <a href="#delivery">Shipping</a>
+              <a href="#returns">Returns &amp; refunds</a>
+              <a href="#privacy">Privacy policy</a>
+              <a href="#terms">Terms of service</a>
+              <a href="#corporate">Corporate gifting</a>
+              <a href="#track">Track an order</a>
               <a href="#faqs">FAQs</a>
             </section>
           </div>
@@ -1246,9 +1376,9 @@ export function KawaioraStorefront() {
                     Open Admin Dashboard
                   </Link>
                 ) : (
-                  <Link className="primary" href="/orders">
-                    View my orders
-                  </Link>
+                  <a className="primary" href="#track" onClick={() => accountPopupRef.current?.close()}>
+                    Track an order
+                  </a>
                 )}
                 <button className="account-privacy" onClick={handleSignOut} type="button">
                   Sign out
@@ -1261,9 +1391,9 @@ export function KawaioraStorefront() {
                 <Link className="primary" href="/login">
                   Continue to sign in
                 </Link>
-                <Link className="account-privacy" href="/privacy">
+                <a className="account-privacy" href="#privacy" onClick={() => accountPopupRef.current?.close()}>
                   Privacy policy
-                </Link>
+                </a>
               </>
             )}
           </div>
@@ -1511,6 +1641,93 @@ export function KawaioraStorefront() {
               </>
             );
           })()}
+
+          {INFO_CONTENT[infoKey] && (
+            <>
+              {INFO_CONTENT[infoKey].paragraphs.map((text, idx) => (
+                <p className={idx === 0 ? undefined : 'small more'} key={idx}>
+                  {text}
+                </p>
+              ))}
+
+              {infoKey === 'delivery' && (
+                <form className="more" onSubmit={handleDeliveryPinCheck}>
+                  <label className="field">
+                    Check 6-digit delivery PIN code
+                    <input
+                      inputMode="numeric"
+                      maxLength={6}
+                      onChange={(e) => setDeliveryPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="e.g. 211001"
+                      type="text"
+                      value={deliveryPin}
+                    />
+                  </label>
+                  <button className="primary" disabled={deliveryChecking} type="submit">
+                    {deliveryChecking ? 'Checking...' : 'Check PIN availability'}
+                  </button>
+                  {deliveryCheckStatus ? (
+                    <p className="small more" role="status">
+                      {deliveryCheckStatus}
+                    </p>
+                  ) : null}
+                </form>
+              )}
+
+              {infoKey === 'track' && (
+                <div className="more">
+                  <label className="field">
+                    Order ID or registered phone number
+                    <input
+                      onChange={(e) => setTrackOrderId(e.target.value)}
+                      placeholder="e.g. KAW-1024"
+                      type="text"
+                      value={trackOrderId}
+                    />
+                  </label>
+                  <div className="choices">
+                    <a
+                      className="primary"
+                      href={`https://wa.me/919893550915?text=${encodeURIComponent(
+                        trackOrderId.trim()
+                          ? `Hello Kawaiora, please share a tracking update for order ${trackOrderId.trim()}.`
+                          : 'Hello Kawaiora, I would like to check the delivery status of my order.'
+                      )}`}
+                      rel="noopener"
+                      target="_blank"
+                    >
+                      Check status on WhatsApp
+                    </a>
+                    <a className="inline" href="#delivery">
+                      Delivery info
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {INFO_CONTENT[infoKey].primaryCta && (
+                <div className="choices more">
+                  {INFO_CONTENT[infoKey].primaryCta!.external ? (
+                    <a
+                      className="primary"
+                      href={INFO_CONTENT[infoKey].primaryCta!.href}
+                      rel="noopener"
+                      target="_blank"
+                    >
+                      {INFO_CONTENT[infoKey].primaryCta!.label}
+                    </a>
+                  ) : (
+                    <a className="primary" href={INFO_CONTENT[infoKey].primaryCta!.href}>
+                      {INFO_CONTENT[infoKey].primaryCta!.label}
+                    </a>
+                  )}
+                  <a className="inline" href="#shop">
+                    Browse gifts
+                  </a>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </dialog>
     </div>
