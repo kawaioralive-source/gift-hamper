@@ -2,21 +2,20 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import {
+  DEFAULT_STOREFRONT_BRAND,
+  DEFAULT_STOREFRONT_HERO,
+  DEFAULT_STOREFRONT_PRODUCTS,
+  DEFAULT_STOREFRONT_PROMO,
+  LiveStorefrontData,
+  OccasionName,
+  StorefrontBrand,
+  StorefrontProduct,
+  StorefrontPromo,
+} from '@/lib/storefront-defaults';
 import './KawaioraStorefront.css';
 
-type ProductId = 'bloom' | 'tulip' | 'daisy' | 'earrings' | 'camera';
-type OccasionName = 'Birthday' | 'Anniversary' | 'Wedding';
-
-interface StorefrontProduct {
-  id: ProductId;
-  name: string;
-  price: number;
-  words: string;
-  occasions: OccasionName[];
-  detail: string;
-  estimated?: boolean;
-  image: string;
-}
+type ProductId = string;
 
 interface BagLine {
   parts: ProductId[];
@@ -32,60 +31,6 @@ interface AuthSessionUser {
   role: string;
 }
 
-const PRODUCTS: StorefrontProduct[] = [
-  {
-    id: 'bloom',
-    name: 'Bloom Hamper',
-    price: 699,
-    words: 'hamper box necklace keychain scrunchies hair clips',
-    occasions: ['Birthday', 'Wedding'],
-    detail:
-      'A daisy necklace, tulip bracelet, camera keychain, scrunchies and hair clips, packed together in a gift box.',
-    image: '/images/storefront/bloom.jpg',
-  },
-  {
-    id: 'tulip',
-    name: 'Pink Crystal Tulip Bracelet',
-    price: 299,
-    words: 'bracelet jewellery jewelry crystal floral pink',
-    occasions: ['Birthday', 'Anniversary'],
-    detail:
-      'A delicate gold-tone bracelet with pink crystal tulips and a vine-inspired chain.',
-    image: '/images/storefront/tulip.jpg',
-  },
-  {
-    id: 'daisy',
-    name: 'Daisy Necklace',
-    price: 349,
-    words: 'necklace floral flower jewellery jewelry',
-    occasions: ['Birthday'],
-    detail: 'A floral necklace with daisy accents.',
-    estimated: true,
-    image: '/images/storefront/daisy.jpg',
-  },
-  {
-    id: 'earrings',
-    name: 'Earrings Duo Gift Set',
-    price: 399,
-    words: 'earrings studs pair jewellery jewelry',
-    occasions: ['Birthday'],
-    detail: 'A coordinating duo of earrings for gifting.',
-    estimated: true,
-    image: '/images/storefront/earrings.jpg',
-  },
-  {
-    id: 'camera',
-    name: 'Mini Camera Keychain',
-    price: 199,
-    words: 'camera keychain charm accessory bag',
-    occasions: ['Birthday'],
-    detail: 'A camera-shaped charm for keys or a bag.',
-    estimated: true,
-    image: '/images/storefront/camera.jpg',
-  },
-];
-
-const PRODUCT_MAP = new Map<ProductId, StorefrontProduct>(PRODUCTS.map((p) => [p.id, p]));
 const OCCASION_NAMES: OccasionName[] = ['Birthday', 'Anniversary', 'Wedding'];
 const STORAGE_KEY = 'kawaiora-shop-v1';
 
@@ -176,74 +121,43 @@ function priceLabel(product: StorefrontProduct) {
   return money(product.price) + (product.estimated ? ' estimated' : '');
 }
 
-function validParts(parts: unknown): parts is ProductId[] {
-  return (
-    Array.isArray(parts) &&
-    parts.length > 0 &&
-    parts.length <= PRODUCTS.length &&
-    parts.every((id): id is ProductId => typeof id === 'string' && PRODUCT_MAP.has(id as ProductId)) &&
-    new Set(parts).size === parts.length
-  );
+function toWhatsappDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 10) return `91${digits}`;
+  return digits || '919893550915';
 }
 
-function validLine(line: unknown): line is BagLine {
-  if (!line || typeof line !== 'object') return false;
-  const candidate = line as Record<string, unknown>;
-  return (
-    validParts(candidate.parts) &&
-    typeof candidate.note === 'string' &&
-    candidate.note.length <= 200 &&
-    typeof candidate.box === 'boolean' &&
-    typeof candidate.quantity === 'number' &&
-    Number.isInteger(candidate.quantity) &&
-    candidate.quantity > 0 &&
-    candidate.quantity <= 99
-  );
-}
-
-function lineUnit(parts: ProductId[]) {
-  return parts.reduce((sum, id) => sum + (PRODUCT_MAP.get(id)?.price || 0), 0);
-}
-
-function lineName(line: Pick<BagLine, 'parts' | 'box'>) {
-  return (line.box ? 'Custom box · ' : '') + line.parts.map((id) => PRODUCT_MAP.get(id)?.name || '').join(' + ');
-}
-
-function buildOrderMessage(lines: BagLine[]) {
-  const total = lines.reduce((sum, line) => sum + lineUnit(line.parts) * line.quantity, 0);
-  const hasEstimated = lines.some((line) => line.parts.some((id) => PRODUCT_MAP.get(id)?.estimated));
-  return [
-    'Hello Kawaiora! Please confirm this order request:',
-    ...lines.map(
-      (line) =>
-        `${line.quantity} × ${lineName(line)} — ${money(line.quantity * lineUnit(line.parts))}${
-          line.note ? `\nGift note: ${line.note}` : ''
-        }`
-    ),
-    `Gift subtotal${hasEstimated ? ' (includes estimated prices)' : ''}: ${money(total)}`,
-    'Please confirm availability, delivery and the final price.',
-  ].join('\n');
-}
-
-function AnnouncementGroup({ hidden = false }: { hidden?: boolean }) {
+function AnnouncementGroup({
+  hidden = false,
+  announcementText,
+  promo,
+}: {
+  hidden?: boolean;
+  announcementText: string;
+  promo: StorefrontPromo | null;
+}) {
   return (
     <div aria-hidden={hidden || undefined} className="announcement-group">
-      <span>A personal gift message with every hamper</span>
-      <span className="announcement-offer">
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M3 3h8l10 10-8 8L3 11z" />
-          <circle cx="7.5" cy="7.5" r="1" />
-        </svg>
-        10% off with <b>WELCOME10</b>
-      </span>
-      <span aria-hidden="true">A personal gift message with every hamper</span>
-      <span aria-hidden="true" className="announcement-offer">
-        <svg aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M3 3h8l10 10-8 8L3 11z" />
-          <circle cx="7.5" cy="7.5" r="1" />
-        </svg>
-        10% off with <b>WELCOME10</b>
-      </span>
+      <span>{announcementText}</span>
+      {promo ? (
+        <span className="announcement-offer">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 3h8l10 10-8 8L3 11z" />
+            <circle cx="7.5" cy="7.5" r="1" />
+          </svg>
+          {promo.offerLabel} with <b>{promo.code}</b>
+        </span>
+      ) : null}
+      <span aria-hidden="true">{announcementText}</span>
+      {promo ? (
+        <span aria-hidden="true" className="announcement-offer">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 3h8l10 10-8 8L3 11z" />
+            <circle cx="7.5" cy="7.5" r="1" />
+          </svg>
+          {promo.offerLabel} with <b>{promo.code}</b>
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -260,91 +174,170 @@ const INFO_VIEWS = new Set([
   'contact',
 ]);
 
-const INFO_CONTENT: Record<
+function buildInfoContent(brand: StorefrontBrand, waDigits: string): Record<
   string,
   {
     title: string;
     paragraphs: string[];
     primaryCta?: { label: string; href: string; external?: boolean };
   }
-> = {
-  delivery: {
-    title: 'Delivery & shipping',
-    paragraphs: [
-      'Most hampers dispatch within 24–48 hours from Prayagraj, Uttar Pradesh. Standard pan-India courier delivery typically arrives within 3–6 working days depending on your destination.',
-      'Kawaiora confirms stock, luxury ribbon packaging, delivery availability, and exact courier charges before you complete payment.',
-    ],
-    primaryCta: { label: 'Build a gift box', href: '#builder' },
-  },
-  about: {
-    title: 'About Kawaiora',
-    paragraphs: [
-      'Little things. Bigger happiness. Kawaiora crafts thoughtful gift hampers, keepsake jewellery boxes, and custom gifting suites designed to arrive ready to gift.',
-      'Every hamper is packed in-house in Prayagraj with signature wine-and-ivory presentation and optional handwritten gift notes.',
-    ],
-    primaryCta: { label: 'Shop gifts', href: '#shop' },
-  },
-  returns: {
-    title: 'Returns & refunds',
-    paragraphs: [
-      'If an item arrives damaged or incorrect, share an unboxing photo with Kawaiora on WhatsApp or email within 48 hours of delivery for a prompt replacement or refund.',
-      'Personalised gift notes and custom-curated hamper combinations are prepared to order and reviewed with you prior to dispatch.',
-    ],
-    primaryCta: {
-      label: 'Contact support on WhatsApp',
-      href: 'https://wa.me/919893550915?text=Hello%20Kawaiora%2C%20I%20need%20help%20with%20a%20return%20or%20refund.',
-      external: true,
+> {
+  return {
+    delivery: {
+      title: 'Delivery & shipping',
+      paragraphs: [
+        `Most hampers dispatch within 24–48 hours from ${brand.supportAddress}. Standard pan-India courier delivery typically arrives within 3–6 working days depending on your destination.`,
+        `${brand.brandName} confirms stock, luxury ribbon packaging, delivery availability, and exact courier charges before you complete payment.`,
+      ],
+      primaryCta: { label: 'Build a gift box', href: '#builder' },
     },
-  },
-  privacy: {
-    title: 'Privacy policy',
-    paragraphs: [
-      'Kawaiora collects only the contact, recipient, and delivery details required to prepare and deliver your gift hamper or process your inquiry.',
-      'Your bag and wishlist stay saved on your device locally until you choose to send a request or sign in. We never sell customer data to third parties.',
-    ],
-    primaryCta: { label: 'Back to store', href: '#top' },
-  },
-  terms: {
-    title: 'Terms of service',
-    paragraphs: [
-      'Product prices listed are inclusive of curated presentation unless custom corporate quantities or express couriers are requested.',
-      'All custom box orders and estimated keepsake prices are confirmed with exact stock availability and shipping fees before payment.',
-    ],
-    primaryCta: { label: 'Shop gifts', href: '#shop' },
-  },
-  corporate: {
-    title: 'Corporate & bulk gifting',
-    paragraphs: [
-      'Planning client welcome kits, festive employee hampers, or wedding favour boxes? Kawaiora handles custom branding, curated inserts, and multi-address dispatch across India.',
-      'Share your quantity, budget per box, and target delivery date on WhatsApp for a tailored proposal.',
-    ],
-    primaryCta: {
-      label: 'Request bulk quote on WhatsApp',
-      href: 'https://wa.me/919893550915?text=Hello%20Kawaiora%2C%20I%20would%20like%20a%20quote%20for%20corporate%20%2F%20bulk%20gifting.',
-      external: true,
+    about: {
+      title: `About ${brand.brandName}`,
+      paragraphs: [
+        `${brand.tagline} ${brand.brandName} crafts thoughtful gift hampers, keepsake jewellery boxes, and custom gifting suites designed to arrive ready to gift.`,
+        `Every hamper is packed in-house in ${brand.supportAddress} with signature wine-and-ivory presentation and optional handwritten gift notes.`,
+      ],
+      primaryCta: { label: 'Shop gifts', href: '#shop' },
     },
-  },
-  track: {
-    title: 'Track an order',
-    paragraphs: [
-      'Enter your Kawaiora order ID or registered phone number to check live courier status directly with Kawaiora on WhatsApp.',
-    ],
-  },
-  contact: {
-    title: 'Contact Kawaiora',
-    paragraphs: [
-      'Have a question about jewellery care, gift combinations, custom notes, or delivery timelines? Reach Kawaiora directly:',
-      'Phone & WhatsApp: +91 98935 50915 · Email: kawaioralive@gmail.com · Prayagraj, Uttar Pradesh, India.',
-    ],
-    primaryCta: {
-      label: 'Message on WhatsApp',
-      href: 'https://wa.me/919893550915',
-      external: true,
+    returns: {
+      title: 'Returns & refunds',
+      paragraphs: [
+        `If an item arrives damaged or incorrect, share an unboxing photo with ${brand.brandName} on WhatsApp or email within 48 hours of delivery for a prompt replacement or refund.`,
+        'Personalised gift notes and custom-curated hamper combinations are prepared to order and reviewed with you prior to dispatch.',
+      ],
+      primaryCta: {
+        label: 'Contact support on WhatsApp',
+        href: `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hello ${brand.brandName}, I need help with a return or refund.`)}`,
+        external: true,
+      },
     },
-  },
-};
+    privacy: {
+      title: 'Privacy policy',
+      paragraphs: [
+        `${brand.brandName} collects only the contact, recipient, and delivery details required to prepare and deliver your gift hamper or process your inquiry.`,
+        'Your bag and wishlist stay saved on your device locally until you choose to send a request or sign in. We never sell customer data to third parties.',
+      ],
+      primaryCta: { label: 'Back to store', href: '#top' },
+    },
+    terms: {
+      title: 'Terms of service',
+      paragraphs: [
+        'Product prices listed are inclusive of curated presentation unless custom corporate quantities or express couriers are requested.',
+        'All custom box orders and estimated keepsake prices are confirmed with exact stock availability and shipping fees before payment.',
+      ],
+      primaryCta: { label: 'Shop gifts', href: '#shop' },
+    },
+    corporate: {
+      title: 'Corporate & bulk gifting',
+      paragraphs: [
+        `Planning client welcome kits, festive employee hampers, or wedding favour boxes? ${brand.brandName} handles custom branding, curated inserts, and multi-address dispatch across India.`,
+        'Share your quantity, budget per box, and target delivery date on WhatsApp for a tailored proposal.',
+      ],
+      primaryCta: {
+        label: 'Request bulk quote on WhatsApp',
+        href: `https://wa.me/${waDigits}?text=${encodeURIComponent(`Hello ${brand.brandName}, I would like a quote for corporate / bulk gifting.`)}`,
+        external: true,
+      },
+    },
+    track: {
+      title: 'Track an order',
+      paragraphs: [
+        `Enter your ${brand.brandName} order ID or registered phone number to check live courier status directly on WhatsApp.`,
+      ],
+    },
+    contact: {
+      title: `Contact ${brand.brandName}`,
+      paragraphs: [
+        `Have a question about jewellery care, gift combinations, custom notes, or delivery timelines? Reach ${brand.brandName} directly:`,
+        `Phone & WhatsApp: ${brand.supportPhone} · Email: ${brand.supportEmail} · ${brand.supportAddress}.`,
+      ],
+      primaryCta: {
+        label: 'Message on WhatsApp',
+        href: `https://wa.me/${waDigits}`,
+        external: true,
+      },
+    },
+  };
+}
 
-export function KawaioraStorefront() {
+export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefrontData }) {
+  const products = initialData ? initialData.products : DEFAULT_STOREFRONT_PRODUCTS;
+  const brand = initialData?.brand ?? DEFAULT_STOREFRONT_BRAND;
+  const promo = initialData !== undefined ? initialData.promo : DEFAULT_STOREFRONT_PROMO;
+  const hero = initialData?.hero ?? DEFAULT_STOREFRONT_HERO;
+
+  const waDigits = useMemo(() => toWhatsappDigits(brand.supportPhone), [brand.supportPhone]);
+  const infoContent = useMemo(() => buildInfoContent(brand, waDigits), [brand, waDigits]);
+  const productMap = useMemo(
+    () => new Map<ProductId, StorefrontProduct>(products.map((p) => [p.id, p])),
+    [products]
+  );
+
+  const validParts = useCallback(
+    (parts: unknown): parts is ProductId[] =>
+      Array.isArray(parts) &&
+      parts.length > 0 &&
+      parts.length <= Math.max(products.length, 20) &&
+      parts.every((id): id is ProductId => {
+        if (typeof id !== 'string') return false;
+        const p = productMap.get(id);
+        return Boolean(p && p.stock > 0);
+      }) &&
+      new Set(parts).size === parts.length,
+    [productMap, products.length]
+  );
+
+  const validLine = useCallback(
+    (line: unknown): line is BagLine => {
+      if (!line || typeof line !== 'object') return false;
+      const candidate = line as Record<string, unknown>;
+      return (
+        validParts(candidate.parts) &&
+        typeof candidate.note === 'string' &&
+        candidate.note.length <= 200 &&
+        typeof candidate.box === 'boolean' &&
+        typeof candidate.quantity === 'number' &&
+        Number.isInteger(candidate.quantity) &&
+        candidate.quantity > 0 &&
+        candidate.quantity <= 99
+      );
+    },
+    [validParts]
+  );
+
+  const lineUnit = useCallback(
+    (parts: ProductId[]) => parts.reduce((sum, id) => sum + (productMap.get(id)?.price || 0), 0),
+    [productMap]
+  );
+
+  const lineName = useCallback(
+    (line: Pick<BagLine, 'parts' | 'box'>) =>
+      (line.box ? 'Custom box · ' : '') + line.parts.map((id) => productMap.get(id)?.name || '').join(' + '),
+    [productMap]
+  );
+
+  const buildOrderMessage = useCallback(
+    (lines: BagLine[]) => {
+      const total = lines.reduce((sum, line) => sum + lineUnit(line.parts) * line.quantity, 0);
+      const hasEstimated = lines.some((line) => line.parts.some((id) => productMap.get(id)?.estimated));
+      const rows = [
+        `Hello ${brand.brandName}! Please confirm this order request:`,
+        ...lines.map(
+          (line) =>
+            `${line.quantity} × ${lineName(line)} — ${money(line.quantity * lineUnit(line.parts))}${
+              line.note ? `\nGift note: ${line.note}` : ''
+            }`
+        ),
+        `Gift subtotal${hasEstimated ? ' (includes estimated prices)' : ''}: ${money(total)}`,
+      ];
+      if (promo) {
+        rows.push(`Promo code to verify: ${promo.code} (${promo.offerLabel})`);
+      }
+      rows.push('Please confirm availability, delivery and the final price.');
+      return rows.join('\n');
+    },
+    [brand.brandName, lineName, lineUnit, productMap, promo]
+  );
   const [bag, setBag] = useState<BagLine[]>([]);
   const [wishes, setWishes] = useState<ProductId[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -401,14 +394,14 @@ export function KawaioraStorefront() {
     const isPanelView =
       view === 'shop' ||
       view === 'occasion' ||
-      (view === 'product' && PRODUCT_MAP.has(id as ProductId)) ||
+      (view === 'product' && productMap.has(id as ProductId)) ||
       view === 'wishlist' ||
       view === 'search' ||
       view === 'builder' ||
       view === 'bag' ||
       view === 'review' ||
       INFO_VIEWS.has(view) ||
-      (view === 'buy' && PRODUCT_MAP.has(id as ProductId));
+      (view === 'buy' && productMap.has(id as ProductId) && (productMap.get(id as ProductId)?.stock ?? 0) > 0);
 
     if (!isPanelView) {
       setHashRoute({ view: '', id: '' });
@@ -448,7 +441,7 @@ export function KawaioraStorefront() {
         panelTitleRef.current?.focus();
       }
     });
-  }, []);
+  }, [productMap]);
 
   // Load saved bag/wishlist, auth state, and hash route on mount
   useEffect(() => {
@@ -465,7 +458,7 @@ export function KawaioraStorefront() {
               new Set(
                 parsed.wishes.filter(
                   (id: unknown): id is ProductId =>
-                    typeof id === 'string' && PRODUCT_MAP.has(id as ProductId)
+                    typeof id === 'string' && productMap.has(id as ProductId)
                 )
               )
             )
@@ -488,7 +481,7 @@ export function KawaioraStorefront() {
         })
         .catch(() => {});
     }
-  }, [syncFromHash]);
+  }, [productMap, syncFromHash, validLine]);
 
   useEffect(() => {
     const onHashChange = () => syncFromHash();
@@ -639,9 +632,9 @@ export function KawaioraStorefront() {
   const handleUpdatesSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const email = updatesEmail.trim();
-    const body = 'Please sign me up for Kawaiora gifting updates at ' + email + '.';
+    const body = `Please sign me up for ${brand.brandName} gifting updates at ${email}.`;
     window.location.href =
-      'mailto:kawaioralive@gmail.com?subject=Gifting%20updates&body=' + encodeURIComponent(body);
+      `mailto:${brand.supportEmail}?subject=Gifting%20updates&body=` + encodeURIComponent(body);
   };
 
   const handleDialogBackdropClick = (
@@ -716,8 +709,8 @@ export function KawaioraStorefront() {
         ? (activeId as OccasionName)
         : null;
     panelHeading = occ ? `${occ} gifts` : 'Shop gifts';
-  } else if (effectiveView === 'product' && PRODUCT_MAP.has(activeId as ProductId)) {
-    panelHeading = PRODUCT_MAP.get(activeId as ProductId)!.name;
+  } else if (effectiveView === 'product' && productMap.has(activeId as ProductId)) {
+    panelHeading = productMap.get(activeId as ProductId)!.name;
   } else if (effectiveView === 'wishlist') {
     panelHeading = 'Your wishlist';
   } else if (effectiveView === 'search') {
@@ -726,14 +719,14 @@ export function KawaioraStorefront() {
     panelHeading = 'Build your box';
   } else if (effectiveView === 'bag') {
     panelHeading = 'Your bag';
-  } else if (effectiveView === 'review' || (effectiveView === 'buy' && PRODUCT_MAP.has(activeId as ProductId))) {
+  } else if (effectiveView === 'review' || (effectiveView === 'buy' && productMap.has(activeId as ProductId))) {
     panelHeading = 'Review your request';
-  } else if (INFO_CONTENT[infoKey]) {
-    panelHeading = INFO_CONTENT[infoKey].title;
+  } else if (infoContent[infoKey]) {
+    panelHeading = infoContent[infoKey].title;
   }
 
   const searchWords = panelQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  const searchHits = PRODUCTS.filter((p) =>
+  const searchHits = products.filter((p) =>
     searchWords.every((w) => (p.name + ' ' + p.words).toLowerCase().includes(w))
   );
 
@@ -760,14 +753,14 @@ export function KawaioraStorefront() {
 
       <div aria-label="Store announcements" className="announcement" role="region" tabIndex={0}>
         <div className="announcement-track">
-          <AnnouncementGroup />
-          <AnnouncementGroup hidden />
+          <AnnouncementGroup announcementText={brand.announcementText} promo={promo} />
+          <AnnouncementGroup announcementText={brand.announcementText} hidden promo={promo} />
         </div>
       </div>
 
       <header>
-        <a aria-label="Kawaiora home" className="brand" href="#top">
-          <img alt="Kawaiora" height={190} src="/images/storefront/wordmark.png" width={605} />
+        <a aria-label={`${brand.brandName} home`} className="brand" href="#top">
+          <img alt={brand.brandName} height={190} src={brand.logoUrl} width={605} />
         </a>
 
         <nav aria-label="Store">
@@ -861,27 +854,37 @@ export function KawaioraStorefront() {
       <main>
         <section aria-labelledby="hero-heading" className="hero-poster">
           <picture className="poster-picture">
-            <source media="(max-width: 650px)" srcSet="/images/storefront/hero-mobile.jpg" />
+            {hero.imageUrl === '/images/storefront/hero-desktop.jpg' ? (
+              <source media="(max-width: 650px)" srcSet="/images/storefront/hero-mobile.jpg" />
+            ) : null}
             <img
-              alt="An open Kawaiora gift hamper on pink satin"
-              src="/images/storefront/hero-desktop.jpg"
+              alt={`An open ${brand.brandName} gift hamper on pink satin`}
+              src={hero.imageUrl}
               {...({ fetchPriority: 'high' } as Record<string, string>)}
             />
           </picture>
           <div className="poster-copy">
             <div className="poster-heading">
               <h1 id="hero-heading">
-                Little things.
-                <br /> Bigger happiness.
+                {hero.headlineLines.map((line, idx) => (
+                  <React.Fragment key={idx}>
+                    {idx > 0 ? (
+                      <>
+                        <br />{' '}
+                      </>
+                    ) : null}
+                    {line}
+                  </React.Fragment>
+                ))}
               </h1>
-              <p>Gift hampers and keepsakes, packed with love.</p>
+              <p>{hero.subtitle}</p>
             </div>
             <div className="actions">
-              <a className="primary" href="#shop">
-                Shop hampers
+              <a className="primary" href={hero.primaryButtonLink}>
+                {hero.primaryButtonText}
               </a>{' '}
-              <a className="text-link" href="#builder">
-                Build your box
+              <a className="text-link" href={hero.secondaryButtonLink}>
+                {hero.secondaryButtonText}
               </a>
             </div>
           </div>
@@ -890,8 +893,9 @@ export function KawaioraStorefront() {
         <section aria-labelledby="edit-heading" className="edit" id="gifts">
           <h2 id="edit-heading">Kawaiora Collections</h2>
           <div className="cards">
-            {PRODUCTS.map((product) => {
+            {products.map((product) => {
               const wished = wishSet.has(product.id);
+              const outOfStock = product.stock <= 0;
               return (
                 <article className="gift-card" key={product.id}>
                   <div className="gift-photo">
@@ -943,20 +947,28 @@ export function KawaioraStorefront() {
                       ) : null}
                     </p>
                     <div className="card-actions">
-                      <a className="primary" href={`#buy/${product.id}`}>
-                        Buy now
-                      </a>
-                      <button
-                        aria-label={`Add ${product.name} to bag`}
-                        data-card-add={product.id}
-                        onClick={() => {
-                          const qty = addLine([product.id]);
-                          setGiftFeedback(`${product.name} in your bag · ${qty}`);
-                        }}
-                        type="button"
-                      >
-                        Add to bag
-                      </button>
+                      {outOfStock ? (
+                        <button className="primary" disabled type="button">
+                          Out of stock
+                        </button>
+                      ) : (
+                        <>
+                          <a className="primary" href={`#buy/${product.id}`}>
+                            Buy now
+                          </a>
+                          <button
+                            aria-label={`Add ${product.name} to bag`}
+                            data-card-add={product.id}
+                            onClick={() => {
+                              const qty = addLine([product.id]);
+                              setGiftFeedback(`${product.name} in your bag · ${qty}`);
+                            }}
+                            type="button"
+                          >
+                            Add to bag
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -1013,7 +1025,9 @@ export function KawaioraStorefront() {
                 />
                 <figcaption>
                   <strong>{look.alt}</strong>
-                  {look.productId ? <a href={`#product/${look.productId}`}>View product</a> : null}
+                  {look.productId && productMap.has(look.productId) ? (
+                    <a href={`#product/${look.productId}`}>View product</a>
+                  ) : null}
                 </figcaption>
               </figure>
             ))}
@@ -1027,8 +1041,8 @@ export function KawaioraStorefront() {
             <b aria-hidden="true">↗</b>
           </a>
           <a href="#offer-info">
-            <span>Welcome offer</span>
-            <strong>10% off with WELCOME10</strong>
+            <span>{promo ? 'Welcome offer' : 'Signature finish'}</span>
+            <strong>{promo ? `${promo.offerLabel} with ${promo.code}` : 'Handcrafted gift wrapping'}</strong>
             <b aria-hidden="true">↓</b>
           </a>
         </section>
@@ -1221,15 +1235,15 @@ export function KawaioraStorefront() {
           <details>
             <summary>Can I send a gift outside India?</summary>
             <p>
-              <a href="https://wa.me/919893550915">Share the destination with Kawaiora</a> to
+              <a href={`https://wa.me/${waDigits}`}>Share the destination with {brand.brandName}</a> to
               confirm delivery availability and the shipping cost before ordering.
             </p>
           </details>
           <details>
             <summary>How can I contact customer support?</summary>
             <p>
-              Reach Kawaiora on <a href="https://wa.me/919893550915">WhatsApp</a> or email{' '}
-              <a href="mailto:kawaioralive@gmail.com">kawaioralive@gmail.com</a>.
+              Reach {brand.brandName} on <a href={`https://wa.me/${waDigits}`}>WhatsApp</a> or email{' '}
+              <a href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a>.
             </p>
           </details>
           <details>
@@ -1255,10 +1269,10 @@ export function KawaioraStorefront() {
         <div className="footer-brand">
           <a aria-label="Kawaiora home" className="footer-home" href="#top">
             <img
-              alt="Kawaiora"
+              alt={brand.brandName}
               height={52}
               id="footer-wordmark"
-              src="/images/storefront/wordmark.png"
+              src={brand.logoUrl}
               width={165}
             />
           </a>
@@ -1281,11 +1295,11 @@ export function KawaioraStorefront() {
             </div>
           </form>
           <p className="footer-hint">Send the request from your email app.</p>
-          <h3>Contact Kawaiora</h3>
-          <a href="tel:+919893550915">+91 98935 50915</a>
-          <a href="mailto:kawaioralive@gmail.com">kawaioralive@gmail.com</a>
-          <a href="https://wa.me/919893550915">Chat on WhatsApp</a>
-          <p>Prayagraj, Uttar Pradesh, India</p>
+          <h3>Contact {brand.brandName}</h3>
+          <a href={`tel:${brand.supportPhone.replace(/[^+\d]/g, '')}`}>{brand.supportPhone}</a>
+          <a href={`mailto:${brand.supportEmail}`}>{brand.supportEmail}</a>
+          <a href={`https://wa.me/${waDigits}`}>Chat on WhatsApp</a>
+          <p>{brand.supportAddress}</p>
         </div>
 
         <div className="footer-right">
@@ -1293,20 +1307,29 @@ export function KawaioraStorefront() {
             <section>
               <h3>Shop</h3>
               <a href="#shop">All gifts</a>
-              <a href="#product/bloom">Bloom Hamper</a>
-              <a href="#product/tulip">Tulip Bracelet</a>
+              {products.slice(0, 2).map((p) => (
+                <a href={`#product/${p.id}`} key={p.id}>
+                  {p.name === 'Pink Crystal Tulip Bracelet' ? 'Tulip Bracelet' : p.name}
+                </a>
+              ))}
               <a href="#builder">Build a box</a>
               <a href="#wishlist">Wishlist</a>
             </section>
             <section id="offer-info">
               <h3>Reviews &amp; offers</h3>
-              <a href="#product/bloom">Bloom Hamper reviews</a>
-              <p>
-                Welcome code
-                <br />
-                <strong>WELCOME10</strong>
-              </p>
-              <p>Ask Kawaiora to confirm the offer with your order.</p>
+              <a href={`#product/${products[0]?.id || 'bloom'}`}>Bloom Hamper reviews</a>
+              {promo ? (
+                <>
+                  <p>
+                    Welcome code
+                    <br />
+                    <strong>{promo.code}</strong>
+                  </p>
+                  <p>Ask {brand.brandName} to confirm the offer with your order.</p>
+                </>
+              ) : (
+                <p>No active promo codes right now.</p>
+              )}
             </section>
             <section>
               <h3>Community</h3>
@@ -1351,7 +1374,7 @@ export function KawaioraStorefront() {
               alt=""
               height={190}
               id="account-wordmark"
-              src="/images/storefront/wordmark.png"
+              src={brand.logoUrl}
               width={605}
             />
             <p>Little things. Bigger happiness.</p>
@@ -1421,33 +1444,42 @@ export function KawaioraStorefront() {
               effectiveView === 'occasion' && OCCASION_NAMES.includes(activeId as OccasionName)
                 ? (activeId as OccasionName)
                 : null;
-            const filtered = PRODUCTS.filter((p) => !occasion || p.occasions.includes(occasion));
-            return renderListings(filtered);
+            const filtered = products.filter((p) => !occasion || p.occasions.includes(occasion));
+            return filtered.length ? renderListings(filtered) : <p>No gifts currently available in this category.</p>;
           })()}
 
-          {effectiveView === 'product' && PRODUCT_MAP.has(activeId as ProductId) && (() => {
-            const p = PRODUCT_MAP.get(activeId as ProductId)!;
+          {effectiveView === 'product' && productMap.has(activeId as ProductId) && (() => {
+            const p = productMap.get(activeId as ProductId)!;
             const wished = wishSet.has(p.id);
+            const outOfStock = p.stock <= 0;
             return (
               <>
                 <img alt={p.name} className="detail-photo" src={p.image} />
                 <p className="price">{priceLabel(p)}</p>
                 <p className="more">{p.detail}</p>
                 <div className="choices">
-                  <button
-                    className="primary"
-                    data-add={p.id}
-                    onClick={() => {
-                      addLine([p.id]);
-                      setPanelFeedback('Added to your bag.');
-                    }}
-                    type="button"
-                  >
-                    Add to bag
-                  </button>
-                  <a className="primary" href={`#buy/${p.id}`}>
-                    Buy now
-                  </a>
+                  {outOfStock ? (
+                    <button className="primary" disabled type="button">
+                      Out of stock
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        className="primary"
+                        data-add={p.id}
+                        onClick={() => {
+                          addLine([p.id]);
+                          setPanelFeedback('Added to your bag.');
+                        }}
+                        type="button"
+                      >
+                        Add to bag
+                      </button>
+                      <a className="primary" href={`#buy/${p.id}`}>
+                        Buy now
+                      </a>
+                    </>
+                  )}
                   <button
                     aria-pressed={wished}
                     className="inline"
@@ -1475,7 +1507,7 @@ export function KawaioraStorefront() {
 
           {effectiveView === 'wishlist' &&
             (wishes.length > 0 ? (
-              renderListings(PRODUCTS.filter((p) => wishSet.has(p.id)))
+              renderListings(products.filter((p) => wishSet.has(p.id)))
             ) : (
               <>
                 <p>Save a gift from its product page to find it here.</p>
@@ -1509,7 +1541,7 @@ export function KawaioraStorefront() {
             <form id="custom" onSubmit={handleBuilderSubmit}>
               <fieldset>
                 <legend>Choose your gifts</legend>
-                {PRODUCTS.map((p) => {
+                {products.filter((p) => p.stock > 0).map((p) => {
                   const checked = builderParts.includes(p.id);
                   return (
                     <label className="choice" key={p.id}>
@@ -1614,7 +1646,7 @@ export function KawaioraStorefront() {
             ))}
 
           {(effectiveView === 'review' ||
-            (effectiveView === 'buy' && PRODUCT_MAP.has(activeId as ProductId))) && (() => {
+            (effectiveView === 'buy' && productMap.has(activeId as ProductId) && (productMap.get(activeId as ProductId)?.stock ?? 0) > 0)) && (() => {
             const direct = effectiveView === 'buy';
             const items: BagLine[] = direct
               ? [{ parts: [activeId as ProductId], quantity: 1, note: '', box: false }]
@@ -1622,13 +1654,13 @@ export function KawaioraStorefront() {
             const returnLink = direct ? `#product/${activeId}` : '#bag';
             const returnLabel = direct ? 'Back to product' : 'Edit bag';
             const message = buildOrderMessage(items);
-            const url = new URL('https://wa.me/919893550915');
+            const url = new URL(`https://wa.me/${waDigits}`);
             url.searchParams.set('text', message);
             return (
               <>
                 <p className="order-preview">{message}</p>
                 <p className="small more">
-                  Continue to WhatsApp to review and send this request to Kawaiora.
+                  Continue to WhatsApp to review and send this request to {brand.brandName}.
                 </p>
                 <div className="choices">
                   <a className="primary" href={url.href} rel="noopener" target="_blank">
@@ -1642,9 +1674,9 @@ export function KawaioraStorefront() {
             );
           })()}
 
-          {INFO_CONTENT[infoKey] && (
+          {infoContent[infoKey] && (
             <>
-              {INFO_CONTENT[infoKey].paragraphs.map((text, idx) => (
+              {infoContent[infoKey].paragraphs.map((text, idx) => (
                 <p className={idx === 0 ? undefined : 'small more'} key={idx}>
                   {text}
                 </p>
@@ -1688,10 +1720,10 @@ export function KawaioraStorefront() {
                   <div className="choices">
                     <a
                       className="primary"
-                      href={`https://wa.me/919893550915?text=${encodeURIComponent(
+                      href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
                         trackOrderId.trim()
-                          ? `Hello Kawaiora, please share a tracking update for order ${trackOrderId.trim()}.`
-                          : 'Hello Kawaiora, I would like to check the delivery status of my order.'
+                          ? `Hello ${brand.brandName}, please share a tracking update for order ${trackOrderId.trim()}.`
+                          : `Hello ${brand.brandName}, I would like to check the delivery status of my order.`
                       )}`}
                       rel="noopener"
                       target="_blank"
@@ -1705,20 +1737,20 @@ export function KawaioraStorefront() {
                 </div>
               )}
 
-              {INFO_CONTENT[infoKey].primaryCta && (
+              {infoContent[infoKey].primaryCta && (
                 <div className="choices more">
-                  {INFO_CONTENT[infoKey].primaryCta!.external ? (
+                  {infoContent[infoKey].primaryCta!.external ? (
                     <a
                       className="primary"
-                      href={INFO_CONTENT[infoKey].primaryCta!.href}
+                      href={infoContent[infoKey].primaryCta!.href}
                       rel="noopener"
                       target="_blank"
                     >
-                      {INFO_CONTENT[infoKey].primaryCta!.label}
+                      {infoContent[infoKey].primaryCta!.label}
                     </a>
                   ) : (
-                    <a className="primary" href={INFO_CONTENT[infoKey].primaryCta!.href}>
-                      {INFO_CONTENT[infoKey].primaryCta!.label}
+                    <a className="primary" href={infoContent[infoKey].primaryCta!.href}>
+                      {infoContent[infoKey].primaryCta!.label}
                     </a>
                   )}
                   <a className="inline" href="#shop">

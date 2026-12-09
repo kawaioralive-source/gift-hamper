@@ -216,7 +216,7 @@ export function AdminProductFormClient({ productId }: { productId?: string }) {
 
     try {
       const finalImages = images.filter(Boolean).slice(0, 6);
-      const primaryImage = finalImages[0] || formData.image || 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80';
+      const primaryImage = finalImages[0] || formData.image || '/images/storefront/bloom.jpg';
 
       const payload = {
         name: formData.name,
@@ -233,6 +233,7 @@ export function AdminProductFormClient({ productId }: { productId?: string }) {
         low_stock_threshold: formData.low_stock_threshold,
         track_inventory: formData.track_inventory,
         status: formData.status,
+        is_active: formData.status !== 'archived' && formData.status !== 'draft',
         is_featured: formData.is_featured,
         is_customizable: formData.is_customizable,
         is_bestseller: formData.is_bestseller,

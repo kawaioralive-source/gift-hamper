@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+import { createClient, isSupabaseOffline } from '@/lib/supabase/server';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
-import { isSupabaseOffline } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -125,7 +125,7 @@ export async function PATCH(
     }
 
     if (updateFields.is_active === 1) {
-      try {
+      if (!isSupabaseOffline()) {
         const supabase = createClient();
         const numId = Number(id);
         if (!isNaN(numId)) {
@@ -133,13 +133,12 @@ export async function PATCH(
         } else {
           await supabase.from('coupons').update({ is_active: 0 }).neq('code', id);
         }
-      } catch {}
-      try {
+      } else {
         await executeSqlite(`UPDATE discounts SET is_active = 0 WHERE id != ? AND code != ?`, [id, id]);
-      } catch {}
+      }
     }
 
-    try {
+    if (!isSupabaseOffline()) {
       const supabase = createClient();
       const numId = Number(id);
       let query = supabase.from('coupons').update(updateFields);
@@ -148,26 +147,31 @@ export async function PATCH(
       } else {
         query = query.eq('code', id);
       }
-      const { data: promoCode, error } = await query.select().single();
+      const { data: promoCode, error } = await query.select().maybeSingle();
+      if (error) throw error;
+      if (!promoCode) return NextResponse.json({ success: false, error: 'Promo code not found' }, { status: 404 });
 
-      if (!error && promoCode) {
-        return NextResponse.json({
-          success: true,
-          message: 'Promo code updated successfully',
-          data: {
-            ...promoCode,
-            is_active: promoCode.is_active === 1,
-          },
-        });
-      }
-    } catch {}
+      try {
+        revalidatePath('/');
+      } catch {}
+
+      return NextResponse.json({
+        success: true,
+        message: 'Promo code updated successfully',
+        data: {
+          ...promoCode,
+          is_active: promoCode.is_active === 1 || promoCode.is_active === true,
+        },
+      });
+    }
 
     // SQLite fallback
+    await executeSqlite(
+      `UPDATE discounts SET code = COALESCE(?, code), percentage = COALESCE(?, percentage), is_active = COALESCE(?, is_active), discount_value = COALESCE(?, discount_value) WHERE id = ? OR code = ?`,
+      [updateFields.code, updateFields.percentage, updateFields.is_active, updateFields.discount_value, id, id]
+    );
     try {
-      await executeSqlite(
-        `UPDATE discounts SET code = COALESCE(?, code), percentage = COALESCE(?, percentage), is_active = COALESCE(?, is_active), discount_value = COALESCE(?, discount_value) WHERE id = ? OR code = ?`,
-        [updateFields.code, updateFields.percentage, updateFields.is_active, updateFields.discount_value, id, id]
-      );
+      revalidatePath('/');
     } catch {}
 
     return NextResponse.json({
@@ -218,6 +222,10 @@ export async function DELETE(
       if (error) throw error;
       if (!data) return NextResponse.json({ success: false, error: 'Promo code not found' }, { status: 404 });
     }
+
+    try {
+      revalidatePath('/');
+    } catch {}
 
     return NextResponse.json({ success: true, message: 'Promo code deleted successfully' });
   } catch (error) {

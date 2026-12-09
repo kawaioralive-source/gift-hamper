@@ -50,8 +50,8 @@ export function AdminImageManagerClient() {
       try {
         setLoading(true);
         const [imagesRes, productsRes] = await Promise.all([
-          fetch('/api/admin/site-images'),
-          fetch('/api/products?limit=50'),
+          fetch('/api/admin/site-images', { cache: 'no-store' }),
+          fetch('/api/admin/products?limit=100', { cache: 'no-store' }),
         ]);
 
         if (imagesRes.ok) {

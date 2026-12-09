@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getSessionUser } from '@/lib/auth';
+import { sanitizePostgrestTerm } from '@/lib/sanitize';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +42,8 @@ export async function GET(request: NextRequest) {
     }
 
     if (search) {
-      query = query.or(`ticket_number.ilike.%${search}%,order_number.ilike.%${search}%,customer_name.ilike.%${search}%,customer_email.ilike.%${search}%`);
+      const cleanSearch = sanitizePostgrestTerm(search);
+      if (cleanSearch) query = query.or(`ticket_number.ilike.%${cleanSearch}%,order_number.ilike.%${cleanSearch}%,customer_name.ilike.%${cleanSearch}%,customer_email.ilike.%${cleanSearch}%`);
     }
 
     const { data: tickets, error, count } = await query;

@@ -1,33 +1,46 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+import { createClient, isSupabaseOffline } from '@/lib/supabase/server';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
+import { isSafeMediaUrl, sanitizePostgrestTerm, sanitizeText } from '@/lib/sanitize';
 
 export const dynamic = 'force-dynamic';
 
-function formatProductRowAdmin(p: any) {
-  const rawPrice = p.price != null && !isNaN(Number(p.price)) ? Number(p.price) : 999;
-  const rawOriginalPrice = p.original_price != null && !isNaN(Number(p.original_price)) ? Number(p.original_price) : (p.compare_at_price != null && !isNaN(Number(p.compare_at_price)) ? Number(p.compare_at_price) : null);
-  const roundedPrice = rawPrice;
-  const roundedOrig = rawOriginalPrice;
-  const slug = p.slug || p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const FALLBACK_PRODUCT_IMAGE = '/images/storefront/bloom.jpg';
 
-  let images = ['https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80'];
+function formatProductRowAdmin(p: any) {
+  const rawPrice = p.price != null && !isNaN(Number(p.price)) ? Number(p.price) : 0;
+  const rawOriginalPrice =
+    p.original_price != null && !isNaN(Number(p.original_price))
+      ? Number(p.original_price)
+      : p.compare_at_price != null && !isNaN(Number(p.compare_at_price))
+        ? Number(p.compare_at_price)
+        : null;
+  const slug =
+    p.slug ||
+    String(p.name || 'product')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+
+  let images: string[] = [];
   if (p.images) {
     try {
       const parsed = typeof p.images === 'string' ? JSON.parse(p.images) : p.images;
-      if (Array.isArray(parsed) && parsed.length > 0) images = parsed;
+      if (Array.isArray(parsed)) images = parsed.filter(isSafeMediaUrl);
     } catch {
-      if (p.image) images = [p.image];
+      if (isSafeMediaUrl(p.image)) images = [p.image];
     }
-  } else if (p.image) {
-    images = [p.image];
+  }
+  if (images.length === 0) {
+    images = [isSafeMediaUrl(p.image) ? p.image : FALLBACK_PRODUCT_IMAGE];
   }
 
-  const categoryName = typeof p.category === 'object' && p.category?.name ? p.category.name : (p.category || 'Luxury');
-  const stockQty = Number(p.stock ?? p.stock_quantity ?? 25);
+  const categoryName = typeof p.category === 'object' && p.category?.name ? p.category.name : p.category || 'Luxury';
+  const stockQty = Number(p.stock ?? p.stock_quantity ?? 0);
   const isActive = p.is_active !== false && p.is_active !== 0;
-  const derivedStatus = !isActive ? 'archived' : stockQty <= 0 ? 'out_of_stock' : (p.status || 'active');
+  const derivedStatus = !isActive ? 'archived' : stockQty <= 0 ? 'out_of_stock' : 'active';
 
   return {
     id: String(p.id),
@@ -35,26 +48,26 @@ function formatProductRowAdmin(p: any) {
     slug,
     short_description: p.short_description || p.description || p.name,
     description: p.description || p.name,
-    price: roundedPrice,
-    base_price: roundedPrice,
-    compare_at_price: roundedOrig,
-    original_price: roundedOrig,
-    rating: Number(p.rating) || 4.8,
-    review_count: Number(p.reviews_count || p.review_count) || 12,
+    price: rawPrice,
+    base_price: rawPrice,
+    compare_at_price: rawOriginalPrice,
+    original_price: rawOriginalPrice,
+    rating: Number(p.rating) || 5.0,
+    review_count: Number(p.reviews_count || p.review_count) || 1,
     images,
-    image: p.image || images[0],
+    image: isSafeMediaUrl(p.image) ? p.image : images[0],
     stock: stockQty,
     stock_quantity: stockQty,
     low_stock_threshold: p.low_stock_threshold || 10,
     sku: p.sku || `HAMPER-${p.id}`,
     is_active: isActive,
     status: derivedStatus,
-    is_featured: Boolean(p.is_featured ?? true),
-    is_bestseller: p.tag === 'Bestseller' || p.is_bestseller === true,
+    is_featured: Boolean(p.is_featured),
+    is_bestseller: Boolean(p.is_bestseller) || p.tag === 'Bestseller',
     is_customizable: true,
-    category: { id: 'cat-1', name: categoryName, slug: categoryName.toLowerCase() },
+    category: { id: 'cat-1', name: categoryName, slug: String(categoryName).toLowerCase() },
     category_id: categoryName,
-    occasion: { id: 'occ-1', name: 'Anniversary', slug: 'anniversary' },
+    occasion: { id: 'occ-1', name: 'Birthday', slug: 'birthday' },
   };
 }
 
@@ -66,10 +79,10 @@ async function getSqliteProducts(search?: string | null, lowStock?: boolean) {
     sqliteQuery += ` AND (name LIKE ? OR description LIKE ?)`;
     params.push(`%${search}%`, `%${search}%`);
   }
-
   if (lowStock) {
     sqliteQuery += ` AND stock <= 10`;
   }
+  sqliteQuery += ` ORDER BY id DESC`;
 
   const sqliteProducts = await querySqlite(sqliteQuery, params);
   return sqliteProducts.map(formatProductRowAdmin);
@@ -78,16 +91,12 @@ async function getSqliteProducts(search?: string | null, lowStock?: boolean) {
 export async function GET(request: NextRequest) {
   try {
     const user = await getSessionUser();
-
     if (!user || user.role !== 'admin') {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized' },
-        { status: 403 }
-      );
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get('search');
+    const search = sanitizePostgrestTerm(searchParams.get('search') || '');
     const lowStock = searchParams.get('low_stock') === 'true';
     const status = searchParams.get('status')?.trim().toLowerCase() || '';
     const sort = searchParams.get('sort')?.trim() || 'created_at.desc';
@@ -105,8 +114,7 @@ export async function GET(request: NextRequest) {
     };
     const { col, asc } = sortConfig[sort] || sortConfig['created_at.desc'];
 
-    // 1. Try Supabase
-    try {
+    if (!isSupabaseOffline()) {
       const supabase = createClient();
       let query = supabase
         .from('products')
@@ -131,94 +139,120 @@ export async function GET(request: NextRequest) {
       }
 
       const { data: products, error, count } = await query;
-      if (!error && Array.isArray(products)) {
-        const response = NextResponse.json({
-          success: true,
-          data: products.map(formatProductRowAdmin),
-          pagination: {
-            page,
-            limit,
-            total: count != null ? count : products.length,
-            total_pages: Math.ceil((count != null ? count : products.length) / limit) || 1,
-          },
-        });
-        response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-        return response;
-      }
-    } catch {
-      // Supabase failed, fall through to SQLite
+      if (error) throw error;
+
+      const response = NextResponse.json({
+        success: true,
+        data: (products || []).map(formatProductRowAdmin),
+        pagination: {
+          page,
+          limit,
+          total: count != null ? count : (products || []).length,
+          total_pages: Math.ceil((count != null ? count : (products || []).length) / limit) || 1,
+        },
+      });
+      response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      return response;
     }
 
     const formattedProducts = await getSqliteProducts(search, lowStock);
     return NextResponse.json({
       success: true,
       data: formattedProducts,
-      pagination: {
-        page: 1,
-        limit,
-        total: formattedProducts.length,
-        total_pages: 1,
-      },
+      pagination: { page: 1, limit, total: formattedProducts.length, total_pages: 1 },
     });
   } catch (error) {
     console.error('Admin products API error:', error);
-    try {
-      const formattedProducts = await getSqliteProducts();
-      return NextResponse.json({
-        success: true,
-        data: formattedProducts,
-        pagination: { page: 1, limit: 20, total: formattedProducts.length, total_pages: 1 },
-      });
-    } catch {
-      return NextResponse.json(
-        { success: false, error: 'Failed to fetch products' },
-        { status: 500 }
-      );
-    }
+    return NextResponse.json({ success: false, error: 'Failed to fetch products' }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const user = await getSessionUser();
-    const body = await request.json();
-
     if (!user || user.role !== 'admin') {
-      return NextResponse.json(
-        { success: false, error: 'Unauthorized' },
-        { status: 403 }
-      );
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 403 });
     }
 
-    const name = body.name || 'New Artisan Hamper';
-    const price = (body.price !== undefined && !isNaN(Number(body.price))) ? Number(body.price) : ((body.base_price !== undefined && !isNaN(Number(body.base_price))) ? Number(body.base_price) : 4999);
-    const originalPrice = (body.compare_at_price !== undefined && !isNaN(Number(body.compare_at_price))) ? Number(body.compare_at_price) : ((body.original_price !== undefined && !isNaN(Number(body.original_price))) ? Number(body.original_price) : null);
-    const category = body.category || body.category_id || 'Luxury';
-    const description = body.description || body.short_description || name;
-    const stock = Number(body.stock ?? body.stock_quantity ?? 20);
-    const rawImages: string[] = Array.isArray(body.images) && body.images.length > 0
-      ? body.images.filter(Boolean).slice(0, 6)
-      : (body.image ? [body.image] : ['https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80']);
-    const image = rawImages[0];
-    const imagesJson = JSON.stringify(rawImages);
-    const tag = body.tag || (body.is_bestseller ? 'Bestseller' : (body.is_new_arrival ? 'New Arrival' : 'Popular'));
+    const body = await request.json();
+    const name = sanitizeText(body.name || '');
+    if (!name) {
+      return NextResponse.json({ success: false, error: 'Product name is required.' }, { status: 400 });
+    }
 
-    // Try Supabase first
-    try {
+    const rawPrice = Number(body.price ?? body.base_price ?? 0);
+    if (!Number.isFinite(rawPrice) || rawPrice < 0) {
+      return NextResponse.json({ success: false, error: 'Valid non-negative price is required.' }, { status: 400 });
+    }
+
+    const rawOrig = body.compare_at_price ?? body.original_price;
+    const originalPrice = rawOrig !== undefined && rawOrig !== null && rawOrig !== '' ? Number(rawOrig) : null;
+    if (originalPrice !== null && (!Number.isFinite(originalPrice) || originalPrice < 0)) {
+      return NextResponse.json({ success: false, error: 'Invalid compare-at price.' }, { status: 400 });
+    }
+
+    const stock = Number(body.stock ?? body.stock_quantity ?? 10);
+    if (!Number.isFinite(stock) || stock < 0) {
+      return NextResponse.json({ success: false, error: 'Stock must be zero or greater.' }, { status: 400 });
+    }
+
+    const statusStr = String(body.status || 'active').toLowerCase();
+    const isActive =
+      body.is_active !== undefined
+        ? Boolean(body.is_active)
+        : statusStr !== 'archived' && statusStr !== 'draft';
+    const effectiveStock = statusStr === 'out_of_stock' ? 0 : Math.floor(stock);
+
+    const category = sanitizeText(body.category || body.category_id || 'Gift Hampers') || 'Gift Hampers';
+    const description = sanitizeText(body.description || body.short_description || name) || name;
+    const shortDescription = sanitizeText(body.short_description || '') || description;
+
+    const candidateImages = Array.isArray(body.images) ? body.images.filter(isSafeMediaUrl).slice(0, 6) : [];
+    if (candidateImages.length === 0 && isSafeMediaUrl(body.image)) {
+      candidateImages.push(body.image.trim());
+    }
+    if (candidateImages.length === 0) {
+      candidateImages.push(FALLBACK_PRODUCT_IMAGE);
+    }
+
+    const image = candidateImages[0];
+    const imagesJson = JSON.stringify(candidateImages);
+    const rawTags = Array.isArray(body.tags) ? body.tags.map((t: unknown) => sanitizeText(t)).filter(Boolean) : [];
+    const tag =
+      sanitizeText(body.tag) ||
+      (rawTags.length > 0
+        ? rawTags.join(', ')
+        : body.is_bestseller
+          ? 'Bestseller'
+          : body.is_new_arrival
+            ? 'New Arrival'
+            : 'Popular');
+
+    const baseSlug = sanitizeText(body.slug || name)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || `product-${Date.now()}`;
+
+    if (!isSupabaseOffline()) {
       const supabase = createClient();
-      const slug = body.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '-' + Date.now().toString().slice(-4);
+      const { data: existingSlug } = await supabase.from('products').select('id').eq('slug', baseSlug).maybeSingle();
+      const uniqueSlug = existingSlug ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+
       const { data: product, error } = await supabase
         .from('products')
         .insert({
           name,
-          slug,
+          slug: uniqueSlug,
           category,
-          price,
+          price: rawPrice,
           original_price: originalPrice,
           compare_at_price: originalPrice,
+          short_description: shortDescription,
           description,
-          stock,
-          is_active: true,
+          stock: effectiveStock,
+          is_active: isActive,
+          is_featured: Boolean(body.is_featured),
+          is_bestseller: Boolean(body.is_bestseller),
           image,
           images: imagesJson,
           items: '[]',
@@ -229,53 +263,53 @@ export async function POST(request: NextRequest) {
         .select()
         .single();
 
-      if (!error && product) {
-        return NextResponse.json({
-          success: true,
-          message: 'Product created successfully',
-          data: formatProductRowAdmin(product),
-        });
-      }
       if (error) {
-        console.warn('Supabase product insert error, falling back:', error);
+        console.error('Supabase product insert error:', error);
+        return NextResponse.json({ success: false, error: 'Failed to save product to database.' }, { status: 500 });
       }
-    } catch (e) {
-      console.warn('Supabase product insert exception:', e);
+
+      try {
+        revalidatePath('/');
+      } catch {}
+
+      return NextResponse.json({
+        success: true,
+        message: 'Product created successfully',
+        data: formatProductRowAdmin(product),
+      });
     }
 
-    // SQLite fallback - persist into gifthampers.db
     const execRes = await executeSqlite(
       `INSERT INTO products (name, category, price, original_price, stock, description, image, items, tag, rating, reviews_count, images) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', ?, 5.0, 1, ?)`,
-      [name, category, price, originalPrice, stock, description, image, tag, imagesJson]
+      [name, category, rawPrice, originalPrice, effectiveStock, description, image, tag, imagesJson]
     );
 
-    let newId = execRes.lastrowid ? String(execRes.lastrowid) : null;
-    if (!newId) {
-      const latestRows = await querySqlite(`SELECT id FROM products ORDER BY id DESC LIMIT 1`);
-      newId = latestRows[0]?.id ? String(latestRows[0].id) : `prod-${Date.now()}`;
-    }
+    const newId = execRes.lastrowid ? String(execRes.lastrowid) : `prod-${Date.now()}`;
+    try {
+      revalidatePath('/');
+    } catch {}
 
     return NextResponse.json({
       success: true,
       message: 'Product created successfully',
-      data: {
+      data: formatProductRowAdmin({
         id: newId,
         name,
-        price,
-        compare_at_price: originalPrice,
-        category: { id: 'cat-1', name: category, slug: category.toLowerCase() },
-        stock,
+        slug: baseSlug,
+        category,
+        price: rawPrice,
+        original_price: originalPrice,
+        stock: effectiveStock,
+        is_active: isActive,
         description,
+        short_description: shortDescription,
         image,
-        images: rawImages,
+        images: candidateImages,
         tag,
-      },
+      }),
     });
   } catch (error) {
     console.error('Product creation error:', error);
-    return NextResponse.json(
-      { success: false, error: 'Failed to create product' },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, error: 'Failed to create product' }, { status: 500 });
   }
 }

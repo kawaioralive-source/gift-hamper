@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getSessionUser } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
+import { isSafeMediaUrl } from '@/lib/sanitize';
 import {
   SiteImagesConfig,
   DEFAULT_SITE_IMAGES,
@@ -116,9 +117,29 @@ export async function POST(request: NextRequest) {
 
     // 1. If product image update requested
     if (body.action === 'update_product_image' && body.productId && body.imageUrl) {
+      if (!isSafeMediaUrl(body.imageUrl)) {
+        return NextResponse.json({ success: false, error: 'Please provide a valid image URL or path.' }, { status: 400 });
+      }
+      const nextImg = body.imageUrl.trim();
+      const { data: existingProd } = await supabase
+        .from('products')
+        .select('images')
+        .eq('id', body.productId)
+        .maybeSingle();
+
+      let nextImages = [nextImg];
+      if (existingProd?.images) {
+        try {
+          const parsed = typeof existingProd.images === 'string' ? JSON.parse(existingProd.images) : existingProd.images;
+          if (Array.isArray(parsed)) {
+            nextImages = [nextImg, ...parsed.filter((u: unknown) => isSafeMediaUrl(u) && u !== nextImg)].slice(0, 6);
+          }
+        } catch {}
+      }
+
       const { data, error } = await supabase
         .from('products')
-        .update({ image: body.imageUrl })
+        .update({ image: nextImg, images: JSON.stringify(nextImages) })
         .eq('id', body.productId)
         .select()
         .single();
@@ -127,8 +148,6 @@ export async function POST(request: NextRequest) {
 
       try {
         revalidatePath('/');
-        revalidatePath('/shop');
-        revalidatePath('/products/' + (data.slug || ''));
       } catch {}
 
       return NextResponse.json({
@@ -233,7 +252,6 @@ export async function POST(request: NextRequest) {
 
     try {
       revalidatePath('/');
-      revalidatePath('/shop');
     } catch {}
 
     return NextResponse.json({

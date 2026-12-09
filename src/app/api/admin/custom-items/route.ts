@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient, isSupabaseAdminOffline } from '@/lib/supabase/admin';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
+import { sanitizePostgrestTerm } from '@/lib/sanitize';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +34,10 @@ export async function GET(request: NextRequest) {
       const supabase = createAdminClient();
       let query = supabase.from('custom_items').select('*').order('id', { ascending: true });
       if (category && category !== 'all') query = query.eq('category', category);
-      if (search) query = query.or(`name.ilike.%${search}%,description.ilike.%${search}%`);
+      if (search) {
+        const cleanSearch = sanitizePostgrestTerm(search);
+        if (cleanSearch) query = query.or(`name.ilike.%${cleanSearch}%,description.ilike.%${cleanSearch}%`);
+      }
       const { data, error } = await query;
       if (error) throw error;
       const rows = data || [];

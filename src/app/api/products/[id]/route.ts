@@ -9,7 +9,8 @@ function formatSingleProduct(p: any) {
   const rawOriginalPrice = p.original_price != null && !isNaN(Number(p.original_price)) ? Number(p.original_price) : (p.compare_at_price != null && !isNaN(Number(p.compare_at_price)) ? Number(p.compare_at_price) : null);
   const slug = p.slug || p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-  let images = ['https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80'];
+    const safeDefault = '/images/storefront/bloom.jpg';
+    let images = [safeDefault];
   if (p.images) {
     try {
       const parsed = typeof p.images === 'string' ? JSON.parse(p.images) : p.images;
@@ -48,9 +49,9 @@ function formatSingleProduct(p: any) {
     items,
     stock: p.stock ?? p.stock_quantity ?? 25,
     stock_quantity: p.stock ?? p.stock_quantity ?? 25,
-    is_active: true,
-    status: 'active',
-    is_featured: true,
+    is_active: p.is_active !== false && p.is_active !== 0,
+    status: p.is_active === false || p.is_active === 0 ? 'archived' : 'active',
+    is_featured: Boolean(p.is_featured),
     is_bestseller: p.tag === 'Bestseller' || p.is_bestseller === true,
     is_customizable: true,
     category: { id: 'cat-1', name: categoryName, slug: categoryName.toLowerCase() },
@@ -72,15 +73,14 @@ export async function GET(
     // 1. Try Supabase first
     try {
       const supabase = createClient();
-      let query = supabase.from('products').select('*');
-      const numId = Number(id);
-      if (!isNaN(numId)) {
-        query = query.or(`id.eq.${numId},slug.eq.${id}`);
-      } else {
-        query = query.eq('slug', id);
-      }
-
-      const { data: products, error } = await query.limit(1);
+      const trimmedId = id.trim();
+      const isNumeric = /^\d+$/.test(trimmedId);
+      const { data: products, error } = await supabase
+        .from('products')
+        .select('*')
+        .eq('is_active', true)
+        .eq(isNumeric ? 'id' : 'slug', isNumeric ? Number(trimmedId) : trimmedId)
+        .limit(1);
 
       if (!error && products && products.length > 0) {
         return NextResponse.json({

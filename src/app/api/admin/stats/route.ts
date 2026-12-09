@@ -94,8 +94,7 @@ export async function GET(request: NextRequest) {
           .neq('role', 'admin'),
         supabase
           .from('products')
-          .select('id', { count: 'exact', head: true })
-          .eq('is_active', true),
+          .select('id', { count: 'exact', head: true }),
         supabase
           .from('orders')
           .select('id', { count: 'exact', head: true })

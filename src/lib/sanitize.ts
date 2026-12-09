@@ -42,3 +42,19 @@ export function isValidImageUpload(mimeType: string, extension: string, sizeByte
   if (sizeBytes <= 0 || sizeBytes > 5 * 1024 * 1024) return false; // Max 5MB
   return true;
 }
+
+export function sanitizePostgrestTerm(input: unknown): string {
+  if (typeof input !== 'string') return '';
+  return input.replace(/[^a-zA-Z0-9@._ -]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+}
+
+export function isSafeMediaUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (/\/storage\/v1\/object\/public\/[^/]+\/?$/i.test(trimmed)) return false;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return true;
+  return false;
+}

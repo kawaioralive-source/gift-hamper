@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { querySqlite } from '@/lib/sqlite';
+import { sanitizePostgrestTerm } from '@/lib/sanitize';
 import { ProductFilters } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -124,16 +125,16 @@ export async function GET(request: NextRequest) {
     let query = supabase.from('products').select('*', { count: 'exact' }).eq('is_active', true);
 
     if (filters.category) {
-      const cleanCat = filters.category.trim();
-      query = query.or(`category.ilike.%${cleanCat}%,name.ilike.%${cleanCat}%,description.ilike.%${cleanCat}%,tag.ilike.%${cleanCat}%`);
+      const cleanCat = sanitizePostgrestTerm(filters.category);
+      if (cleanCat) query = query.or(`category.ilike.%${cleanCat}%,name.ilike.%${cleanCat}%,description.ilike.%${cleanCat}%,tag.ilike.%${cleanCat}%`);
     }
     if (filters.occasion) {
-      const cleanOcc = filters.occasion.trim();
-      query = query.or(`category.ilike.%${cleanOcc}%,name.ilike.%${cleanOcc}%,description.ilike.%${cleanOcc}%,tag.ilike.%${cleanOcc}%`);
+      const cleanOcc = sanitizePostgrestTerm(filters.occasion);
+      if (cleanOcc) query = query.or(`category.ilike.%${cleanOcc}%,name.ilike.%${cleanOcc}%,description.ilike.%${cleanOcc}%,tag.ilike.%${cleanOcc}%`);
     }
     if (filters.search) {
-      const term = filters.search.trim();
-      query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%,category.ilike.%${term}%,tag.ilike.%${term}%`);
+      const term = sanitizePostgrestTerm(filters.search);
+      if (term) query = query.or(`name.ilike.%${term}%,description.ilike.%${term}%,category.ilike.%${term}%,tag.ilike.%${term}%`);
     }
 
     const { data: rawProducts, error, count } = await query;

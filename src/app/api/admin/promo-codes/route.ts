@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+import { createClient, isSupabaseOffline } from '@/lib/supabase/server';
 import { querySqlite, executeSqlite } from '@/lib/sqlite';
 import { getSessionUser } from '@/lib/auth';
+import { sanitizePostgrestTerm } from '@/lib/sanitize';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,10 +19,10 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const search = searchParams.get('search');
+    const search = sanitizePostgrestTerm(searchParams.get('search') || '');
 
     // 1. Try Supabase
-    try {
+    if (!isSupabaseOffline()) {
       const supabase = createClient();
       let query = supabase
         .from('coupons')
@@ -61,8 +63,7 @@ export async function GET(request: NextRequest) {
           },
         });
       }
-    } catch (e) {
-      console.warn('Supabase promo codes fetch error:', e);
+      throw new Error('Failed to fetch promo codes');
     }
 
     // 2. SQLite Fallback
@@ -126,16 +127,15 @@ export async function POST(request: NextRequest) {
     const applicableCategory = body.applies_to || 'all';
 
     if (isActiveVal === 1) {
-      try {
+      if (!isSupabaseOffline()) {
         const supabase = createClient();
         await supabase.from('coupons').update({ is_active: 0 }).neq('code', code);
-      } catch {}
-      try {
+      } else {
         await executeSqlite(`UPDATE discounts SET is_active = 0 WHERE code != ?`, [code]);
-      } catch {}
+      }
     }
 
-    try {
+    if (!isSupabaseOffline()) {
       const supabase = createClient();
       const { data: existing } = await supabase
         .from('coupons')
@@ -177,28 +177,31 @@ export async function POST(request: NextRequest) {
         error = insertRes.error;
       }
 
-      if (!error && promoCode) {
-        return NextResponse.json({
-          success: true,
-          message: 'Promo code created successfully',
-          data: {
-            ...promoCode,
-            is_active: promoCode.is_active === 1,
-          },
-        });
-      } else if (error) {
-        console.warn('Supabase coupon save error:', error.message);
+      if (error || !promoCode) {
+        throw error || new Error('Failed to save promo code');
       }
-    } catch (e) {
-      console.warn('Supabase coupon save exception:', e);
+
+      try {
+        revalidatePath('/');
+      } catch {}
+
+      return NextResponse.json({
+        success: true,
+        message: 'Promo code created successfully',
+        data: {
+          ...promoCode,
+          is_active: promoCode.is_active === 1 || promoCode.is_active === true,
+        },
+      });
     }
 
     // SQLite fallback
+    await executeSqlite(
+      `INSERT INTO discounts (code, percentage, is_active, created_at, discount_type, discount_value, min_spend) VALUES (?, ?, ?, datetime('now'), ?, ?, ?)`,
+      [code, percentageVal, isActiveVal, discountType, discountValue, minSpend]
+    );
     try {
-      await executeSqlite(
-        `INSERT INTO discounts (code, percentage, is_active, created_at, discount_type, discount_value, min_spend) VALUES (?, ?, ?, datetime('now'), ?, ?, ?)`,
-        [code, percentageVal, isActiveVal, discountType, discountValue, minSpend]
-      );
+      revalidatePath('/');
     } catch {}
 
     return NextResponse.json({
