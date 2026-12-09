@@ -12,20 +12,41 @@ function isProductAvailable(product: any) {
   return active && (!status || status === 'active' || status === 'published');
 }
 
+function resolveStorefrontFallbackImage(slug: string): string {
+  if (slug.includes('bloom')) return '/images/storefront/bloom.jpg';
+  if (slug.includes('tulip')) return '/images/storefront/tulip.jpg';
+  if (slug.includes('daisy')) return '/images/storefront/daisy.jpg';
+  if (slug.includes('earring')) return '/images/storefront/earrings.jpg';
+  if (slug.includes('camera')) return '/images/storefront/camera.jpg';
+  return '/images/storefront/bloom.jpg';
+}
+
+function isUsableImageUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (/\/storage\/v1\/object\/public\/[^/]+\/?$/i.test(trimmed)) return false;
+  return true;
+}
+
 function formatProductRow(p: any) {
   const rawPrice = p.price != null && !isNaN(Number(p.price)) ? Number(p.price) : 999;
   const rawOriginalPrice = p.original_price != null && !isNaN(Number(p.original_price)) ? Number(p.original_price) : (p.compare_at_price != null && !isNaN(Number(p.compare_at_price)) ? Number(p.compare_at_price) : null);
   const slug = p.slug || p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
-  let images = ['https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80'];
+  const fallbackImg = resolveStorefrontFallbackImage(slug);
+  let images = [fallbackImg];
   if (p.images) {
     try {
       const parsed = typeof p.images === 'string' ? JSON.parse(p.images) : p.images;
-      if (Array.isArray(parsed) && parsed.length > 0) images = parsed;
+      if (Array.isArray(parsed)) {
+        const usable = parsed.filter(isUsableImageUrl);
+        if (usable.length > 0) images = usable;
+      }
     } catch {
-      if (p.image) images = [p.image];
+      if (isUsableImageUrl(p.image)) images = [p.image];
     }
-  } else if (p.image) {
+  } else if (isUsableImageUrl(p.image)) {
     images = [p.image];
   }
 
@@ -52,7 +73,7 @@ function formatProductRow(p: any) {
     review_count: Number(p.reviews_count || p.review_count) || 12,
     reviews_count: Number(p.reviews_count || p.review_count) || 12,
     images,
-    image: p.image || images[0],
+    image: isUsableImageUrl(p.image) ? p.image : images[0],
     items,
     stock: p.stock ?? p.stock_quantity ?? 25,
     stock_quantity: p.stock ?? p.stock_quantity ?? 25,

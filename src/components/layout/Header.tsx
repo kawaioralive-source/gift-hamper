@@ -32,11 +32,11 @@ import { useBrand } from '@/hooks/useBrand';
 import { useSiteImages } from '@/context/SiteImagesContext';
 
 const POPULAR_SEARCH_TAGS = [
-  '🪔 Diwali Hampers',
-  '🍫 Artisan Chocolates',
-  '🎀 Festive Gifts',
-  '✨ Luxury Hampers',
-  'Corporate Crates',
+  'Bloom Hamper',
+  'Tulip Bracelet',
+  'Daisy Necklace',
+  'Earrings Duo',
+  'Camera Keychain',
 ];
 
 interface SearchProduct {
@@ -277,38 +277,30 @@ export function Header() {
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 w-full bg-slate-950/95 backdrop-blur-xl border-b transition-all duration-200 pt-[env(safe-area-inset-top,0px)]',
+        'sticky top-0 z-50 w-full bg-[#fff9ee]/95 backdrop-blur-xl border-b transition-all duration-200 pt-[env(safe-area-inset-top,0px)]',
         isScrolled
-          ? 'border-amber-500/30 shadow-lg shadow-rose-950/20'
-          : 'border-amber-500/15 shadow-none'
+          ? 'border-[#d7b7ad] shadow-sm'
+          : 'border-[#d7b7ad]/70 shadow-none'
       )}
     >
-      {/* 1. TOP PROMOTIONAL ANNOUNCEMENT BAR (Continuous Loop Marquee Moving Right) */}
-      {!announcementDismissed && Boolean(announcementText) && (
-        <div className="relative bg-gradient-to-r from-rose-950 via-[#7A1F25] to-amber-800 border-b border-amber-300/30 text-white text-[11px] sm:text-xs py-2 px-2 font-medium tracking-wide shadow-inner overflow-hidden">
+      {/* 1. TOP ANNOUNCEMENT BAR */}
+      {!announcementDismissed && (
+        <div className="relative bg-[#973721] text-[#fff6e7] text-xs py-1.5 px-3 font-semibold tracking-wide overflow-hidden">
           <div className="w-full mx-auto flex items-center justify-between gap-2">
-            <div className="flex-1 overflow-hidden min-w-0">
-              {/* @ts-ignore */}
-              <marquee
-                direction="right"
-                scrollamount="6"
-                behavior="scroll"
-                loop="-1"
-                className="w-full flex items-center gap-6 font-semibold tracking-wide cursor-default"
-              >
-                <span className="inline-flex items-center gap-6">
-                  <span className="inline-flex items-center gap-2">
-                    {announcementText}
-                    {announcementCode && <strong className="text-amber-200 font-bold tracking-wider uppercase bg-white/10 px-2 py-0.5 rounded border border-amber-300/40">{announcementCode}</strong>}
-                    {announcementDiscount && <strong>{announcementDiscount}</strong>}
-                  </span>
+            <div className="flex-1 overflow-hidden min-w-0 text-center">
+              <span className="inline-flex items-center justify-center flex-wrap gap-x-4 gap-y-1">
+                <span>{announcementText || 'A personal gift message with every hamper'}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span>{announcementDiscount || '10% off with'}</span>
+                  <strong className="border border-current rounded px-1.5 py-0.5 text-[11px] tracking-wider uppercase">
+                    {announcementCode || 'WELCOME10'}
+                  </strong>
                 </span>
-              {/* @ts-ignore */}
-              </marquee>
+              </span>
             </div>
             <button
               onClick={handleDismissAnnouncement}
-              className="text-white/70 hover:text-white p-1 rounded-full transition shrink-0 ml-2"
+              className="text-[#fff6e7]/80 hover:text-white p-1 rounded-full transition shrink-0 ml-2"
               aria-label="Dismiss announcement"
             >
               <X className="w-3.5 h-3.5" />
@@ -326,7 +318,7 @@ export function Header() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((open) => !open)}
-              className="lg:hidden p-2 rounded-xl text-slate-200 hover:bg-slate-800 transition"
+              className="lg:hidden p-2 rounded-xl text-[#72051b] hover:bg-[#f6e3d7] transition"
               aria-label={mobileMenuOpen ? 'Close mobile navigation menu' : 'Open mobile navigation menu'}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-navigation-menu"
@@ -338,18 +330,13 @@ export function Header() {
             <Link
               href="/"
               className="flex items-center shrink-0 group"
-              aria-label={`${brand.brand_short_name || 'Kawaiora Hampers'} Home`}
+              aria-label={`${brand.brand_short_name || 'Kawaiora'} Home`}
             >
-              <div className="h-12 sm:h-14 px-2.5 sm:px-3 py-1 bg-white rounded-xl sm:rounded-2xl flex items-center justify-center transition group-hover:scale-105">
-                <picture>
-                  <source media="(max-width: 1023px)" srcSet={siteImages.header.logo_mobile_url || siteImages.header.logo_url} />
-                  <img
-                    src={siteImages.header.logo_url || brand.logo_url || '/images/kawaiora-logo.png'}
-                    alt={brand.brand_name || 'Kawaiora Hampers'}
-                    className="h-8 sm:h-10 w-auto object-contain"
-                  />
-                </picture>
-              </div>
+              <img
+                src="/images/storefront/wordmark.png"
+                alt={brand.brand_name || 'Kawaiora'}
+                className="h-9 sm:h-11 w-auto object-contain transition group-hover:opacity-90"
+              />
             </Link>
           </div>
 
@@ -362,24 +349,21 @@ export function Header() {
                 className={cn(
                   'text-sm font-semibold transition-colors relative py-1',
                   isActive(item.href)
-                    ? 'text-amber-300'
-                    : 'text-slate-200 hover:text-amber-300'
+                    ? 'text-[#72051b] underline underline-offset-4'
+                    : 'text-[#301d1d] hover:text-[#72051b]'
                 )}
               >
                 {item.label}
-                {isActive(item.href) && (
-                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-amber-400" />
-                )}
               </Link>
             ))}
 
             {/* Custom Builder Pill */}
             <Link
-              href="/customize/new"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-rose-500/20 to-amber-500/20 border border-amber-400/40 text-xs font-bold text-amber-200 hover:bg-amber-500/30 transition shrink-0 shadow-sm"
+              href="/#builder"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#fbe6d7] border border-[#d7b7ad] text-xs font-bold text-[#72051b] hover:bg-[#f6e3d7] transition shrink-0"
             >
-              <WandSparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>🎀 Build a Hamper</span>
+              <WandSparkles className="w-3.5 h-3.5 text-[#b94926]" />
+              <span>Build a box</span>
             </Link>
           </div>
 
@@ -388,18 +372,18 @@ export function Header() {
             <form onSubmit={handleSearchSubmit} className="w-full relative">
               <input
                 type="text"
-                placeholder="Search luxury hampers, chocolates..."
+                placeholder="Search hampers, bracelets and gifts..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setIsSearchFocused(true)}
-                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-900 border border-amber-500/30 rounded-full focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500 text-slate-100 placeholder:text-slate-400 transition"
+                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-[#fffdfa] border border-[#decbbd] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#a34628]/40 focus:border-[#72051b] text-[#301d1d] placeholder:text-[#604c46] transition"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#72051b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#604c46] hover:text-[#72051b]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -497,7 +481,7 @@ export function Header() {
                 setMobileSearchOpen(!mobileSearchOpen);
                 setTimeout(() => mobileSearchInputRef.current?.focus(), 150);
               }}
-              className="md:hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-amber-600 transition"
+              className="md:hidden p-2.5 rounded-full text-[#72051b] hover:bg-[#f6e3d7] transition"
               aria-label="Toggle search"
             >
               <Search className="w-5 h-5" />
@@ -506,28 +490,30 @@ export function Header() {
             {/* Wishlist Icon */}
             <Link
               href="/wishlist"
-              className="hidden lg:inline-flex relative p-2.5 rounded-xl bg-slate-900 border border-purple-500/30 hover:border-purple-400 text-purple-400 hover:text-purple-300 transition shadow-glow-purple/20"
+              className="hidden lg:inline-flex relative p-2.5 rounded-full text-[#72051b] hover:bg-[#f6e3d7] transition"
               aria-label={`Wishlist (${wishlistCount})`}
             >
               <Heart className="w-5 h-5" />
-              <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-gradient-to-r from-purple-600 to-rose-600 text-white flex items-center justify-center text-[10px] font-bold shadow-md">
-                {wishlistCount}
-              </span>
+              {wishlistCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#72051b] text-white flex items-center justify-center text-[10px] font-bold">
+                  {wishlistCount}
+                </span>
+              )}
             </Link>
 
             {/* Cart Icon (Opens Slide-out Cart Drawer) */}
             <button
               type="button"
               onClick={openCartDrawer}
-              className="hidden lg:flex relative p-2 rounded-xl bg-slate-900 border border-amber-500/30 hover:border-amber-400 text-slate-200 transition items-center justify-center group"
+              className="hidden lg:flex relative p-2.5 rounded-full text-[#72051b] hover:bg-[#f6e3d7] transition items-center justify-center"
               aria-label={`Shopping cart (${cartCount})`}
             >
-              <div className="w-6 h-6 rounded-lg overflow-hidden flex items-center justify-center group-hover:scale-110 transition-transform">
-                <img src={siteImages.header.cart_icon_url} alt="Cart" className="w-full h-full object-contain" />
-              </div>
-              <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 text-white flex items-center justify-center text-[10px] font-bold shadow-md shadow-orange-500/40">
-                {cartCount}
-              </span>
+              <ShoppingBag className="w-5 h-5" />
+              {cartCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#72051b] text-white flex items-center justify-center text-[10px] font-bold">
+                  {cartCount}
+                </span>
+              )}
             </button>
 
             {/* User Profile / Auth Menu */}
@@ -536,21 +522,21 @@ export function Header() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10"
+                  className="flex items-center gap-2 px-3 py-2 rounded-full border border-[#d7b7ad] bg-[#fbe6d7]/60 text-[#72051b] hover:bg-[#f6e3d7]"
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
                 >
-                  <User className="w-4 h-4 text-amber-600" />
-                  <span className="hidden lg:inline text-xs font-bold text-amber-700 dark:text-amber-300 max-w-[100px] truncate">
+                  <User className="w-4 h-4 text-[#72051b]" />
+                  <span className="hidden lg:inline text-xs font-bold text-[#72051b] max-w-[100px] truncate">
                     {user.name}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-amber-600" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#72051b]" />
                 </Button>
               ) : (
                 <Link href="/login">
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold text-[#72051b] hover:bg-[#f6e3d7]"
                   >
                     <User className="w-4 h-4" />
                     <span className="hidden sm:inline">Sign In</span>
@@ -721,22 +707,20 @@ export function Header() {
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation"
-            className="fixed inset-y-0 left-0 z-10 flex h-[100dvh] w-full max-w-xs flex-col overflow-hidden bg-white shadow-2xl animate-in slide-in-from-left duration-200 dark:bg-slate-950"
+            className="fixed inset-y-0 left-0 z-10 flex h-[100dvh] w-full max-w-xs flex-col overflow-hidden bg-[#fff9f1] shadow-2xl animate-in slide-in-from-left duration-200"
           >
             {/* Drawer Header */}
-            <div className="shrink-0 p-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pt-[calc(env(safe-area-inset-top,0px)+1rem)]">
+            <div className="shrink-0 p-4 flex items-center justify-between border-b border-[#d7b7ad] bg-[#fff9ee] pt-[calc(env(safe-area-inset-top,0px)+1rem)]">
               <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2">
-                <div className="h-10 px-2.5 py-1 bg-white rounded-xl flex items-center justify-center">
-                  <img
-                    src={siteImages.header.logo_mobile_url || siteImages.header.logo_url || brand.logo_url || '/images/kawaiora-logo.png'}
-                    alt={brand.brand_name || 'Kawaiora Hampers'}
-                    className="h-7 w-auto object-contain"
-                  />
-                </div>
+                <img
+                  src="/images/storefront/wordmark.png"
+                  alt={brand.brand_name || 'Kawaiora'}
+                  className="h-7 w-auto object-contain"
+                />
               </Link>
               <button
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                className="p-2 rounded-xl text-[#72051b] hover:bg-[#f6e3d7]"
                 aria-label="Close menu"
               >
                 <X className="w-5 h-5" />
@@ -744,24 +728,21 @@ export function Header() {
             </div>
 
             {/* Custom Hamper Highlight Banner */}
-            <div className="shrink-0 p-4 bg-gradient-to-r from-emerald-700/10 via-rose-500/10 to-emerald-700/10 border-b border-emerald-500/20">
+            <div className="shrink-0 p-4 bg-[#fbe6d7]/70 border-b border-[#d7b7ad]">
               <Link
-                href="/customize/new"
+                href="/#builder"
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center justify-between group"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-600">
+                  <div className="w-8 h-8 rounded-full bg-[#72051b]/10 flex items-center justify-center text-[#72051b]">
                     <WandSparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">Build Your Own Hamper</p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Curate luxury items & ribbons</p>
+                    <p className="text-xs font-bold text-[#72051b]">Build your box</p>
+                    <p className="text-[10px] text-[#604c46]">Choose gifts &amp; add a personal note</p>
                   </div>
                 </div>
-                <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500 text-black">
-                  NEW
-                </span>
               </Link>
             </div>
 
@@ -867,7 +848,7 @@ export function Header() {
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 text-black text-xs font-bold shadow-md hover:bg-amber-400 transition"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#72051b] text-white text-xs font-bold shadow-sm hover:bg-[#520215] transition"
                 >
                   <User className="w-4 h-4" />
                   <span>Sign In / Create Account</span>

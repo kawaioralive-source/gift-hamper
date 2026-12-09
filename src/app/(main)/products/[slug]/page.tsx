@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ProductDetailClient } from '@/components/product/ProductDetailClient';
@@ -382,6 +383,23 @@ const DEMO_PRODUCTS: Record<string, any> = {
   }
 };
 
+function resolveStorefrontFallbackImage(slug: string): string {
+  if (slug.includes('bloom')) return '/images/storefront/bloom.jpg';
+  if (slug.includes('tulip')) return '/images/storefront/tulip.jpg';
+  if (slug.includes('daisy')) return '/images/storefront/daisy.jpg';
+  if (slug.includes('earring')) return '/images/storefront/earrings.jpg';
+  if (slug.includes('camera')) return '/images/storefront/camera.jpg';
+  return '/images/storefront/bloom.jpg';
+}
+
+function isUsableImageUrl(url: unknown): url is string {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (/\/storage\/v1\/object\/public\/[^/]+\/?$/i.test(trimmed)) return false;
+  return true;
+}
+
 function formatDbProduct(p: any): ProductWithRelations {
   const rawPrice = p.price != null && !isNaN(Number(p.price)) ? Number(p.price) : 999;
   const rawOrig = p.original_price != null && !isNaN(Number(p.original_price))
@@ -389,13 +407,17 @@ function formatDbProduct(p: any): ProductWithRelations {
     : (p.compare_at_price != null && !isNaN(Number(p.compare_at_price)) ? Number(p.compare_at_price) : null);
   const slug = p.slug || p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   
-  let images = ['https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=800&q=80'];
+  const fallbackImg = resolveStorefrontFallbackImage(slug);
+  let images = [fallbackImg];
   if (p.images) {
     try {
       const parsed = typeof p.images === 'string' ? JSON.parse(p.images) : p.images;
-      if (Array.isArray(parsed) && parsed.length > 0) images = parsed;
+      if (Array.isArray(parsed)) {
+        const usable = parsed.filter(isUsableImageUrl);
+        if (usable.length > 0) images = usable;
+      }
     } catch {}
-  } else if (p.image) {
+  } else if (isUsableImageUrl(p.image)) {
     images = [p.image];
   }
 
@@ -445,7 +467,7 @@ function formatDbProduct(p: any): ProductWithRelations {
   } as unknown as ProductWithRelations;
 }
 
-async function getProductBySlug(slug: string): Promise<ProductWithRelations | null> {
+const getProductBySlug = cache(async (slug: string): Promise<ProductWithRelations | null> => {
   // 1. Try Supabase
   try {
     const supabase = createClient();
@@ -470,7 +492,7 @@ async function getProductBySlug(slug: string): Promise<ProductWithRelations | nu
 
   // 3. Thematic fallback
   return (DEMO_PRODUCTS[slug] || null) as unknown as ProductWithRelations | null;
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

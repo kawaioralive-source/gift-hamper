@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     const updated = [newAddress, ...current.map((address) => ({ ...address, is_default: newAddress.is_default ? false : address.is_default }))];
     return saveLocalAddresses(NextResponse.json({ success: true, message: 'Address saved for this session.', data: newAddress }), updated);
   } catch (error) {
-    if (error instanceof ZodError) return NextResponse.json({ success: false, error: error.errors[0]?.message || 'Address details are incomplete.' }, { status: 400 });
+    if (error instanceof ZodError) return NextResponse.json({ success: false, error: error.issues[0]?.message || 'Address details are incomplete.' }, { status: 400 });
     console.error('Addresses POST error:', error);
     return NextResponse.json({ success: false, error: 'Could not save this address.' }, { status: 500 });
   }

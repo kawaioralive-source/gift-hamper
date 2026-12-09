@@ -46,10 +46,17 @@ export async function POST(request: NextRequest) {
       ? sanitizeText(body.recipient_address)
       : JSON.stringify(body.recipient_address || {});
 
-    const subtotal = (body.subtotal !== undefined && !isNaN(Number(body.subtotal))) ? Number(body.subtotal) : 1499;
-    const shipping_amount = (body.shipping_amount !== undefined && !isNaN(Number(body.shipping_amount))) ? Number(body.shipping_amount) : 0;
-    const packaging_amount = (body.packaging_amount !== undefined && !isNaN(Number(body.packaging_amount))) ? Number(body.packaging_amount) : 0;
-    const total_amount = (body.total_amount !== undefined && !isNaN(Number(body.total_amount))) ? Number(body.total_amount) : (subtotal + shipping_amount + packaging_amount);
+    const rawSubtotal = Number(body.subtotal);
+    const rawShipping = Number(body.shipping_amount);
+    const rawPackaging = Number(body.packaging_amount);
+    const subtotal = Number.isFinite(rawSubtotal) && rawSubtotal >= 0 ? rawSubtotal : 0;
+    const shipping_amount = Number.isFinite(rawShipping) && rawShipping >= 0 ? rawShipping : 0;
+    const packaging_amount = Number.isFinite(rawPackaging) && rawPackaging >= 0 ? rawPackaging : 0;
+    const rawTotal = body.total_amount !== undefined ? Number(body.total_amount) : subtotal + shipping_amount + packaging_amount;
+    if (!Number.isFinite(rawTotal) || rawTotal <= 0) {
+      return NextResponse.json({ success: false, error: 'Invalid order amount.' }, { status: 400 });
+    }
+    const total_amount = rawTotal;
     const payment_method = sanitizeText(body.payment_method || 'razorpay');
     const delivery_date = body.delivery_date || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0];
     const delivery_slot = sanitizeText(body.delivery_slot || 'morning');

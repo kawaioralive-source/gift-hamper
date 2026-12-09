@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { success: false, error: error.errors[0]?.message || 'Invalid form submission' },
+        { success: false, error: error.issues[0]?.message || 'Invalid form submission' },
         { status: 400 }
       );
     }
@@ -190,7 +190,7 @@ export async function PATCH(request: NextRequest) {
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ success: false, error: error.errors[0]?.message || 'Invalid status' }, { status: 400 });
+      return NextResponse.json({ success: false, error: error.issues[0]?.message || 'Invalid status' }, { status: 400 });
     }
     return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Failed to update inquiry' }, { status: 500 });
   }

@@ -12,33 +12,83 @@ function generateTicketNumber(): string {
   return `CAN-${yearMonth}-${rand}`;
 }
 
-// GET: Check existing cancellation ticket status for an order
+function isValidOrderLookup(value: string): boolean {
+  return /^[a-zA-Z0-9_-]{1,64}$/.test(value);
+}
+
+async function findOrderSafe(supabase: ReturnType<typeof createAdminClient>, orderId: string) {
+  if (/^\d+$/.test(orderId)) {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .eq('id', Number(orderId))
+      .limit(1)
+      .maybeSingle();
+    if (!error && data) return data;
+  }
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*')
+    .eq('order_number', orderId)
+    .limit(1)
+    .maybeSingle();
+  if (error) return null;
+  return data;
+}
+
+function canAccessOrder(
+  order: any,
+  user: Awaited<ReturnType<typeof getSessionUser>>,
+  sessionId?: string
+): boolean {
+  if (user?.role === 'admin') return true;
+  if (user) {
+    if (order.user_id != null && String(order.user_id) === String(user.id)) return true;
+    if (
+      user.email &&
+      order.customer_email &&
+      String(order.customer_email).toLowerCase() === user.email.toLowerCase()
+    ) {
+      return true;
+    }
+    return false;
+  }
+  return Boolean(sessionId && order.session_id && String(order.session_id) === sessionId);
+}
+
+// GET: Check existing cancellation ticket status for an order (requires order ownership or admin)
 export async function GET(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: { id: string } | Promise<{ id: string }> }
 ) {
   try {
     const resolved = await Promise.resolve(params);
-    const orderId = resolved.id;
-    const numId = Number(orderId);
-
-    const supabase = createAdminClient();
-    let query = supabase.from('cancellation_tickets').select('*');
-    if (!isNaN(numId)) {
-      query = query.or(`order_id.eq.${numId},order_number.eq.${orderId}`);
-    } else {
-      query = query.eq('order_number', orderId);
+    const orderId = String(resolved.id || '').trim();
+    if (!isValidOrderLookup(orderId)) {
+      return NextResponse.json({ success: false, error: 'Invalid order identifier' }, { status: 400 });
     }
 
-    const { data: tickets, error } = await query.order('id', { ascending: false });
+    const user = await getSessionUser();
+    const sessionId = cookies().get('session_id')?.value;
+    const supabase = createAdminClient();
+
+    const order = await findOrderSafe(supabase, orderId);
+    if (!order || !canAccessOrder(order, user, sessionId)) {
+      return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
+    }
+
+    const { data: tickets, error } = await supabase
+      .from('cancellation_tickets')
+      .select('*')
+      .eq('order_id', order.id)
+      .order('id', { ascending: false });
 
     if (error) {
-      return NextResponse.json({ success: true, ticket: null });
+      return NextResponse.json({ success: true, ticket: null, history: [] });
     }
 
     const activeTicket = tickets && tickets.length > 0 ? tickets[0] : null;
 
-    // Fetch history if ticket exists
     let history: any[] = [];
     if (activeTicket) {
       const { data: histData } = await supabase
@@ -72,41 +122,29 @@ export async function POST(
     const cookieStore = cookies();
     const sessionId = cookieStore.get('session_id')?.value;
     const resolved = await Promise.resolve(params);
-    const orderId = resolved.id;
-    const numId = Number(orderId);
+    const orderId = String(resolved.id || '').trim();
+    if (!isValidOrderLookup(orderId)) {
+      return NextResponse.json({ success: false, error: 'Invalid order identifier' }, { status: 400 });
+    }
+
     const body = await request.json();
     const { reason, description } = body;
 
-    if (!reason || !reason.trim()) {
+    if (!reason || !String(reason).trim()) {
       return NextResponse.json({ success: false, error: 'Please select a valid cancellation reason.' }, { status: 400 });
     }
 
     const supabase = createAdminClient();
+    const order = await findOrderSafe(supabase, orderId);
 
-    // 1. Fetch order
-    let orderQuery = supabase.from('orders').select('*');
-    if (!isNaN(numId)) {
-      orderQuery = orderQuery.or(`id.eq.${numId},order_number.eq.${orderId}`);
-    } else {
-      orderQuery = orderQuery.eq('order_number', orderId);
-    }
-    const { data: orders, error: orderErr } = await orderQuery.limit(1);
-
-    if (orderErr || !orders || orders.length === 0) {
+    if (!order) {
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
     }
 
-    const order = orders[0];
-
-    // 2. Ownership verification
-    if (user && order.user_id && order.user_id !== user.id && user.role !== 'admin') {
+    if (!canAccessOrder(order, user, sessionId)) {
       return NextResponse.json({ success: false, error: 'Unauthorized to cancel this order.' }, { status: 403 });
     }
-    if (!user && order.session_id && sessionId && order.session_id !== sessionId) {
-      return NextResponse.json({ success: false, error: 'Session mismatch. Please sign in.' }, { status: 403 });
-    }
 
-    // 3. Status eligibility check
     const nonCancellable = ['shipped', 'out_for_delivery', 'delivered', 'cancelled', 'refunded'];
     const currentStatus = (order.order_status || 'pending').toLowerCase();
     if (nonCancellable.includes(currentStatus)) {
@@ -116,7 +154,6 @@ export async function POST(
       }, { status: 400 });
     }
 
-    // 4. Check for existing active cancellation ticket
     const { data: existingTickets } = await supabase
       .from('cancellation_tickets')
       .select('*')
@@ -131,10 +168,8 @@ export async function POST(
       }, { status: 400 });
     }
 
-    // 5. Generate unique Ticket Number
     const ticketNumber = generateTicketNumber();
 
-    // 6. Insert Cancellation Ticket (Order remains UNCHANGED until admin approves)
     const { data: newTicket, error: insertErr } = await supabase
       .from('cancellation_tickets')
       .insert([{
@@ -145,8 +180,8 @@ export async function POST(
         customer_name: order.customer_name || user?.name || 'Customer',
         customer_email: order.customer_email || user?.email || '',
         customer_phone: order.customer_phone || user?.phone || '',
-        reason: reason.trim(),
-        description: description?.trim() || '',
+        reason: String(reason).trim().slice(0, 200),
+        description: description ? String(description).trim().slice(0, 1000) : '',
         status: 'pending',
       }])
       .select()
@@ -157,13 +192,12 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Failed to create cancellation ticket' }, { status: 500 });
     }
 
-    // 7. Insert initial History entry
     await supabase.from('cancellation_ticket_history').insert([{
       ticket_id: newTicket.id,
       previous_status: null,
       new_status: 'pending',
       changed_by: user?.name || order.customer_name || 'Customer',
-      remarks: `Ticket raised: ${reason.trim()}`,
+      remarks: `Ticket raised: ${String(reason).trim().slice(0, 200)}`,
     }]);
 
     const res = NextResponse.json({

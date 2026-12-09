@@ -1,0 +1,1518 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import './KawaioraStorefront.css';
+
+type ProductId = 'bloom' | 'tulip' | 'daisy' | 'earrings' | 'camera';
+type OccasionName = 'Birthday' | 'Anniversary' | 'Wedding';
+
+interface StorefrontProduct {
+  id: ProductId;
+  name: string;
+  price: number;
+  words: string;
+  occasions: OccasionName[];
+  detail: string;
+  estimated?: boolean;
+  image: string;
+}
+
+interface BagLine {
+  parts: ProductId[];
+  note: string;
+  box: boolean;
+  quantity: number;
+}
+
+interface AuthSessionUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+const PRODUCTS: StorefrontProduct[] = [
+  {
+    id: 'bloom',
+    name: 'Bloom Hamper',
+    price: 699,
+    words: 'hamper box necklace keychain scrunchies hair clips',
+    occasions: ['Birthday', 'Wedding'],
+    detail:
+      'A daisy necklace, tulip bracelet, camera keychain, scrunchies and hair clips, packed together in a gift box.',
+    image: '/images/storefront/bloom.jpg',
+  },
+  {
+    id: 'tulip',
+    name: 'Pink Crystal Tulip Bracelet',
+    price: 299,
+    words: 'bracelet jewellery jewelry crystal floral pink',
+    occasions: ['Birthday', 'Anniversary'],
+    detail:
+      'A delicate gold-tone bracelet with pink crystal tulips and a vine-inspired chain.',
+    image: '/images/storefront/tulip.jpg',
+  },
+  {
+    id: 'daisy',
+    name: 'Daisy Necklace',
+    price: 349,
+    words: 'necklace floral flower jewellery jewelry',
+    occasions: ['Birthday'],
+    detail: 'A floral necklace with daisy accents.',
+    estimated: true,
+    image: '/images/storefront/daisy.jpg',
+  },
+  {
+    id: 'earrings',
+    name: 'Earrings Duo Gift Set',
+    price: 399,
+    words: 'earrings studs pair jewellery jewelry',
+    occasions: ['Birthday'],
+    detail: 'A coordinating duo of earrings for gifting.',
+    estimated: true,
+    image: '/images/storefront/earrings.jpg',
+  },
+  {
+    id: 'camera',
+    name: 'Mini Camera Keychain',
+    price: 199,
+    words: 'camera keychain charm accessory bag',
+    occasions: ['Birthday'],
+    detail: 'A camera-shaped charm for keys or a bag.',
+    estimated: true,
+    image: '/images/storefront/camera.jpg',
+  },
+];
+
+const PRODUCT_MAP = new Map<ProductId, StorefrontProduct>(PRODUCTS.map((p) => [p.id, p]));
+const OCCASION_NAMES: OccasionName[] = ['Birthday', 'Anniversary', 'Wedding'];
+const STORAGE_KEY = 'kawaiora-shop-v1';
+
+interface LookItem {
+  image: string;
+  alt: string;
+  objectPosition: string;
+  productId?: ProductId;
+}
+
+const LOOKS: LookItem[] = [
+  {
+    image: '/images/storefront/look-01.jpg',
+    alt: 'Camera charm on a burgundy bag',
+    objectPosition: '50% 45%',
+    productId: 'camera',
+  },
+  {
+    image: '/images/storefront/look-02.jpg',
+    alt: 'Daisy Necklace close-up',
+    objectPosition: '55% 70%',
+    productId: 'daisy',
+  },
+  {
+    image: '/images/storefront/look-03.jpg',
+    alt: 'Pink Crystal Tulip Bracelet close-up',
+    objectPosition: '63% 48%',
+    productId: 'tulip',
+  },
+  {
+    image: '/images/storefront/look-04.jpg',
+    alt: 'Black shell hair clip',
+    objectPosition: '55% 38%',
+  },
+  {
+    image: '/images/storefront/look-05.jpg',
+    alt: 'Camera keychain in hand',
+    objectPosition: '45% 42%',
+    productId: 'camera',
+  },
+  {
+    image: '/images/storefront/look-06.jpg',
+    alt: 'Daisy Necklace styled with pink',
+    objectPosition: '59% 75%',
+    productId: 'daisy',
+  },
+  {
+    image: '/images/storefront/look-07.jpg',
+    alt: 'Camera charm on a black bag',
+    objectPosition: '50% 40%',
+    productId: 'camera',
+  },
+  {
+    image: '/images/storefront/look-08.jpg',
+    alt: 'Olive shell hair clip',
+    objectPosition: '45% 37%',
+  },
+  {
+    image: '/images/storefront/look-09.jpg',
+    alt: 'Tulip Bracelet styled with pink',
+    objectPosition: '45% 43%',
+    productId: 'tulip',
+  },
+  {
+    image: '/images/storefront/look-10.jpg',
+    alt: 'Camera charm on a shoulder bag',
+    objectPosition: '65% 55%',
+    productId: 'camera',
+  },
+  {
+    image: '/images/storefront/look-11.jpg',
+    alt: 'Black shell clip close-up',
+    objectPosition: '60% 40%',
+  },
+  {
+    image: '/images/storefront/look-12.jpg',
+    alt: 'Tulip Bracelet outdoors',
+    objectPosition: '38% 44%',
+    productId: 'tulip',
+  },
+];
+
+function money(amount: number) {
+  return '₹' + amount.toLocaleString('en-IN');
+}
+
+function priceLabel(product: StorefrontProduct) {
+  return money(product.price) + (product.estimated ? ' estimated' : '');
+}
+
+function validParts(parts: unknown): parts is ProductId[] {
+  return (
+    Array.isArray(parts) &&
+    parts.length > 0 &&
+    parts.length <= PRODUCTS.length &&
+    parts.every((id): id is ProductId => typeof id === 'string' && PRODUCT_MAP.has(id as ProductId)) &&
+    new Set(parts).size === parts.length
+  );
+}
+
+function validLine(line: unknown): line is BagLine {
+  if (!line || typeof line !== 'object') return false;
+  const candidate = line as Record<string, unknown>;
+  return (
+    validParts(candidate.parts) &&
+    typeof candidate.note === 'string' &&
+    candidate.note.length <= 200 &&
+    typeof candidate.box === 'boolean' &&
+    typeof candidate.quantity === 'number' &&
+    Number.isInteger(candidate.quantity) &&
+    candidate.quantity > 0 &&
+    candidate.quantity <= 99
+  );
+}
+
+function lineUnit(parts: ProductId[]) {
+  return parts.reduce((sum, id) => sum + (PRODUCT_MAP.get(id)?.price || 0), 0);
+}
+
+function lineName(line: Pick<BagLine, 'parts' | 'box'>) {
+  return (line.box ? 'Custom box · ' : '') + line.parts.map((id) => PRODUCT_MAP.get(id)?.name || '').join(' + ');
+}
+
+function buildOrderMessage(lines: BagLine[]) {
+  const total = lines.reduce((sum, line) => sum + lineUnit(line.parts) * line.quantity, 0);
+  const hasEstimated = lines.some((line) => line.parts.some((id) => PRODUCT_MAP.get(id)?.estimated));
+  return [
+    'Hello Kawaiora! Please confirm this order request:',
+    ...lines.map(
+      (line) =>
+        `${line.quantity} × ${lineName(line)} — ${money(line.quantity * lineUnit(line.parts))}${
+          line.note ? `\nGift note: ${line.note}` : ''
+        }`
+    ),
+    `Gift subtotal${hasEstimated ? ' (includes estimated prices)' : ''}: ${money(total)}`,
+    'Please confirm availability, delivery and the final price.',
+  ].join('\n');
+}
+
+function AnnouncementGroup({ hidden = false }: { hidden?: boolean }) {
+  return (
+    <div aria-hidden={hidden || undefined} className="announcement-group">
+      <span>A personal gift message with every hamper</span>
+      <span className="announcement-offer">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 3h8l10 10-8 8L3 11z" />
+          <circle cx="7.5" cy="7.5" r="1" />
+        </svg>
+        10% off with <b>WELCOME10</b>
+      </span>
+      <span aria-hidden="true">A personal gift message with every hamper</span>
+      <span aria-hidden="true" className="announcement-offer">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 3h8l10 10-8 8L3 11z" />
+          <circle cx="7.5" cy="7.5" r="1" />
+        </svg>
+        10% off with <b>WELCOME10</b>
+      </span>
+    </div>
+  );
+}
+
+export function KawaioraStorefront() {
+  const [bag, setBag] = useState<BagLine[]>([]);
+  const [wishes, setWishes] = useState<ProductId[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+
+  const [headerQuery, setHeaderQuery] = useState('');
+  const [updatesEmail, setUpdatesEmail] = useState('');
+  const [giftFeedback, setGiftFeedback] = useState('');
+
+  // Store panel dialog state
+  const [hashRoute, setHashRoute] = useState<{ view: string; id: string }>({ view: '', id: '' });
+  const [panelQuery, setPanelQuery] = useState('');
+  const [panelFeedback, setPanelFeedback] = useState('');
+  const [builderParts, setBuilderParts] = useState<ProductId[]>([]);
+  const [builderNote, setBuilderNote] = useState('');
+  const [builderStatus, setBuilderStatus] = useState('');
+
+  // Lookbook carousel buttons
+  const [prevDisabled, setPrevDisabled] = useState(true);
+  const [nextDisabled, setNextDisabled] = useState(false);
+
+  // Authenticated user check for account popup
+  const [authUser, setAuthUser] = useState<AuthSessionUser | null>(null);
+
+  const occasionMenuRef = useRef<HTMLDetailsElement>(null);
+  const storePanelRef = useRef<HTMLDialogElement>(null);
+  const panelTitleRef = useRef<HTMLHeadingElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const accountPopupRef = useRef<HTMLDialogElement>(null);
+  const openAccountRef = useRef<HTMLButtonElement>(null);
+  const looksTrackRef = useRef<HTMLDivElement>(null);
+  const pendingSearchRef = useRef<string | null>(null);
+
+  const wishSet = useMemo(() => new Set<ProductId>(wishes), [wishes]);
+  const bagCount = useMemo(() => bag.reduce((n, line) => n + line.quantity, 0), [bag]);
+  const wishlistCount = wishes.length;
+
+  const persistState = useCallback((nextBag: BagLine[], nextWishes: ProductId[]) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ bag: nextBag, wishes: nextWishes }));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const syncFromHash = useCallback(() => {
+    const raw = window.location.hash.slice(1);
+    const [view = '', id = ''] = raw.split('/');
+    if (occasionMenuRef.current) occasionMenuRef.current.open = false;
+
+    const isPanelView =
+      view === 'shop' ||
+      view === 'occasion' ||
+      (view === 'product' && PRODUCT_MAP.has(id as ProductId)) ||
+      view === 'wishlist' ||
+      view === 'search' ||
+      view === 'builder' ||
+      view === 'bag' ||
+      view === 'review' ||
+      (view === 'buy' && PRODUCT_MAP.has(id as ProductId));
+
+    if (!isPanelView) {
+      setHashRoute({ view: '', id: '' });
+      if (storePanelRef.current?.open) {
+        storePanelRef.current.close();
+      }
+      return;
+    }
+
+    setPanelFeedback('');
+    if (view === 'search') {
+      if (pendingSearchRef.current !== null) {
+        setPanelQuery(pendingSearchRef.current);
+        pendingSearchRef.current = null;
+      } else {
+        setPanelQuery('');
+      }
+    }
+    if (view === 'builder') {
+      setBuilderParts([]);
+      setBuilderNote('');
+      setBuilderStatus('');
+    }
+
+    setHashRoute({ view, id });
+
+    requestAnimationFrame(() => {
+      const dialog = storePanelRef.current;
+      if (!dialog) return;
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+      dialog.scrollTop = 0;
+      if (view === 'search') {
+        searchInputRef.current?.focus();
+      } else {
+        panelTitleRef.current?.focus();
+      }
+    });
+  }, []);
+
+  // Load saved bag/wishlist, auth state, and hash route on mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.bag)) {
+          setBag(parsed.bag.filter(validLine));
+        }
+        if (Array.isArray(parsed?.wishes)) {
+          setWishes(
+            Array.from(
+              new Set(
+                parsed.wishes.filter(
+                  (id: unknown): id is ProductId =>
+                    typeof id === 'string' && PRODUCT_MAP.has(id as ProductId)
+                )
+              )
+            )
+          );
+        }
+      }
+    } catch {
+      // Ignore invalid localStorage
+    }
+    setHydrated(true);
+    syncFromHash();
+
+    if (typeof document !== 'undefined' && document.cookie.includes('auth_user=')) {
+      fetch('/api/auth/me')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.success && data?.user) {
+            setAuthUser(data.user);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [syncFromHash]);
+
+  useEffect(() => {
+    const onHashChange = () => syncFromHash();
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [syncFromHash]);
+
+  // Close Shop <details> menu on outside click or Escape
+  useEffect(() => {
+    const handleDocClick = (e: MouseEvent) => {
+      const menu = occasionMenuRef.current;
+      if (menu && !menu.contains(e.target as Node)) {
+        menu.open = false;
+      }
+    };
+    const handleDocKey = (e: KeyboardEvent) => {
+      const menu = occasionMenuRef.current;
+      if (e.key === 'Escape' && menu?.open) {
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+      }
+    };
+    document.addEventListener('click', handleDocClick);
+    document.addEventListener('keydown', handleDocKey);
+    return () => {
+      document.removeEventListener('click', handleDocClick);
+      document.removeEventListener('keydown', handleDocKey);
+    };
+  }, []);
+
+  // Dialog native cancel/close handlers
+  const goHome = useCallback(() => {
+    window.location.hash = 'top';
+  }, []);
+
+  useEffect(() => {
+    const panel = storePanelRef.current;
+    if (!panel) return;
+    const onCancel = (e: Event) => {
+      e.preventDefault();
+      goHome();
+    };
+    panel.addEventListener('cancel', onCancel);
+    return () => panel.removeEventListener('cancel', onCancel);
+  }, [goHome]);
+
+  useEffect(() => {
+    const popup = accountPopupRef.current;
+    if (!popup) return;
+    const onClose = () => {
+      openAccountRef.current?.focus();
+    };
+    popup.addEventListener('close', onClose);
+    return () => popup.removeEventListener('close', onClose);
+  }, []);
+
+  // Lookbook scroll controls sync
+  const updateLookControls = useCallback(() => {
+    const track = looksTrackRef.current;
+    if (!track) return;
+    setPrevDisabled(track.scrollLeft <= 1);
+    setNextDisabled(track.scrollLeft + track.clientWidth >= track.scrollWidth - 1);
+  }, []);
+
+  useEffect(() => {
+    updateLookControls();
+    window.addEventListener('resize', updateLookControls);
+    return () => window.removeEventListener('resize', updateLookControls);
+  }, [updateLookControls]);
+
+  const scrollLooks = (direction: number) => {
+    const track = looksTrackRef.current;
+    if (!track || track.children.length < 2) return;
+    const first = track.children[0] as HTMLElement;
+    const second = track.children[1] as HTMLElement;
+    const distance = second.offsetLeft - first.offsetLeft;
+    const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'instant'
+      : 'smooth';
+    track.scrollBy({ left: direction * distance, behavior });
+  };
+
+  // Cart & wishlist mutators
+  const toggleWish = useCallback(
+    (id: ProductId) => {
+      const next = wishSet.has(id)
+        ? wishes.filter((w) => w !== id)
+        : [...wishes, id];
+      setWishes(next);
+      persistState(bag, next);
+      return !wishSet.has(id);
+    },
+    [bag, persistState, wishSet, wishes]
+  );
+
+  const addLine = useCallback(
+    (parts: ProductId[], note = '', box = false): number => {
+      const key = parts.join();
+      let resultingQty = 1;
+      const existing = bag.find(
+        (line) => line.box === box && line.note === note && line.parts.join() === key
+      );
+      let nextBag: BagLine[];
+      if (existing) {
+        resultingQty = Math.min(99, existing.quantity + 1);
+        nextBag = bag.map((line) =>
+          line === existing ? { ...line, quantity: resultingQty } : line
+        );
+      } else {
+        nextBag = [...bag, { parts, note, box, quantity: 1 }];
+      }
+      setBag(nextBag);
+      persistState(nextBag, wishes);
+      return resultingQty;
+    },
+    [bag, persistState, wishes]
+  );
+
+  const changeLineQty = (index: number, delta: number) => {
+    const target = bag[index];
+    if (!target) return;
+    const nextQty = Math.min(99, target.quantity + delta);
+    const nextBag =
+      nextQty <= 0
+        ? bag.filter((_, i) => i !== index)
+        : bag.map((line, i) => (i === index ? { ...line, quantity: nextQty } : line));
+    setBag(nextBag);
+    persistState(nextBag, wishes);
+  };
+
+  const removeBagLine = (index: number) => {
+    if (!bag[index]) return;
+    const nextBag = bag.filter((_, i) => i !== index);
+    setBag(nextBag);
+    persistState(nextBag, wishes);
+  };
+
+  const handleHeaderSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    pendingSearchRef.current = headerQuery.trim();
+    if (window.location.hash === '#search') {
+      syncFromHash();
+    } else {
+      window.location.hash = 'search';
+    }
+  };
+
+  const handleUpdatesSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = updatesEmail.trim();
+    const body = 'Please sign me up for Kawaiora gifting updates at ' + email + '.';
+    window.location.href =
+      'mailto:kawaioralive@gmail.com?subject=Gifting%20updates&body=' + encodeURIComponent(body);
+  };
+
+  const handleDialogBackdropClick = (
+    e: React.MouseEvent<HTMLDialogElement>,
+    onDismiss: () => void
+  ) => {
+    const dialog = e.currentTarget;
+    if (e.target !== dialog) return;
+    const b = dialog.getBoundingClientRect();
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) {
+      onDismiss();
+    }
+  };
+
+  const handleBuilderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validParts(builderParts)) {
+      setBuilderStatus('Choose at least one gift.');
+      return;
+    }
+    addLine(builderParts, builderNote.trim().slice(0, 200), true);
+    window.location.hash = 'bag';
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    setAuthUser(null);
+    accountPopupRef.current?.close();
+    window.dispatchEvent(new Event('auth-change'));
+  };
+
+  // Compute panel view content
+  const activeView = hashRoute.view;
+  const activeId = hashRoute.id;
+  const effectiveView = activeView === 'review' && bag.length === 0 ? 'bag' : activeView;
+
+  let panelHeading = '';
+  if (effectiveView === 'shop' || effectiveView === 'occasion') {
+    const occ =
+      effectiveView === 'occasion' && OCCASION_NAMES.includes(activeId as OccasionName)
+        ? (activeId as OccasionName)
+        : null;
+    panelHeading = occ ? `${occ} gifts` : 'Shop gifts';
+  } else if (effectiveView === 'product' && PRODUCT_MAP.has(activeId as ProductId)) {
+    panelHeading = PRODUCT_MAP.get(activeId as ProductId)!.name;
+  } else if (effectiveView === 'wishlist') {
+    panelHeading = 'Your wishlist';
+  } else if (effectiveView === 'search') {
+    panelHeading = 'Search gifts';
+  } else if (effectiveView === 'builder') {
+    panelHeading = 'Build your box';
+  } else if (effectiveView === 'bag') {
+    panelHeading = 'Your bag';
+  } else if (effectiveView === 'review' || (effectiveView === 'buy' && PRODUCT_MAP.has(activeId as ProductId))) {
+    panelHeading = 'Review your request';
+  }
+
+  const searchWords = panelQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const searchHits = PRODUCTS.filter((p) =>
+    searchWords.every((w) => (p.name + ' ' + p.words).toLowerCase().includes(w))
+  );
+
+  const bagSubtotal = bag.reduce((sum, line) => sum + lineUnit(line.parts) * line.quantity, 0);
+
+  const renderListings = (items: StorefrontProduct[]) =>
+    items.map((p) => (
+      <a className="itemrow" href={`#product/${p.id}`} key={p.id}>
+        <img alt="" src={p.image} />
+        <span>
+          <strong>{p.name}</strong>
+          <br />
+          {priceLabel(p)}
+        </span>
+        <span aria-hidden="true">→</span>
+      </a>
+    ));
+
+  return (
+    <div className="kawaiora-front" id="top">
+      <a className="skip" href="#gifts">
+        Skip to gifts
+      </a>
+
+      <div aria-label="Store announcements" className="announcement" role="region" tabIndex={0}>
+        <div className="announcement-track">
+          <AnnouncementGroup />
+          <AnnouncementGroup hidden />
+        </div>
+      </div>
+
+      <header>
+        <a aria-label="Kawaiora home" className="brand" href="#top">
+          <img alt="Kawaiora" height={190} src="/images/storefront/wordmark.png" width={605} />
+        </a>
+
+        <nav aria-label="Store">
+          <details id="occasion" ref={occasionMenuRef}>
+            <summary>
+              <span aria-hidden="true" className="menu-mark" /> Shop
+            </summary>
+            <div className="menu">
+              <a href="#shop">All gifts</a>
+              <a href="#occasion/Birthday">Birthday gifts</a>
+              <a href="#occasion/Anniversary">Anniversary gifts</a>
+              <a href="#occasion/Wedding">Wedding gifts</a>
+              <a href="#builder">Build a box</a>
+            </div>
+          </details>
+          <Link className="delivery" href="/shipping">
+            Delivery info
+          </Link>
+        </nav>
+
+        <div className="tools">
+          <a aria-label="Search gifts" className="icon" href="#search">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="10.5" cy="10.5" r="7.5" />
+              <path d="m16 16 5.5 5.5" />
+            </svg>
+          </a>
+
+          <a
+            aria-label={hydrated ? `wishlist (${wishlistCount})` : 'Open your Kawaiora wishlist'}
+            className="icon"
+            href="#wishlist"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 21 3.5 12.5C-2 6 5 0 10 5l2 2 2-2c5-5 12 1 6.5 7.5Z" />
+            </svg>
+            <small className="badge" data-count="wishlist" hidden={wishlistCount === 0}>
+              {wishlistCount || ''}
+            </small>
+          </a>
+
+          <button
+            aria-controls="account-popup"
+            aria-haspopup="dialog"
+            aria-label="Kawaiora account"
+            className="icon"
+            id="open-account"
+            onClick={() => accountPopupRef.current?.showModal()}
+            ref={openAccountRef}
+            title="Account"
+            type="button"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="7.5" r="3.6" />
+              <path d="M3.8 21v-1.2a8.2 8.2 0 0 1 16.4 0V21" />
+            </svg>
+          </button>
+
+          <a
+            aria-label={hydrated ? `bag (${bagCount})` : 'Open your Kawaiora shopping bag'}
+            className="icon"
+            href="#bag"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 7h16l1 15H3L4 7Zm4 2V6a4 4 0 0 1 8 0v3" />
+            </svg>
+            <small className="badge" data-count="bag" hidden={bagCount === 0}>
+              {bagCount || ''}
+            </small>
+          </a>
+        </div>
+      </header>
+
+      <div className="search-band">
+        <form className="header-search" id="header-search" onSubmit={handleHeaderSearchSubmit} role="search">
+          <input
+            aria-label="Search the Kawaiora catalogue"
+            autoComplete="off"
+            id="header-query"
+            onChange={(e) => setHeaderQuery(e.target.value)}
+            placeholder="Search hampers, bracelets and gifts…"
+            type="search"
+            value={headerQuery}
+          />
+          <button aria-label="Search catalogue" type="submit">
+            <span aria-hidden="true" className="search-lens" />
+          </button>
+        </form>
+      </div>
+
+      <main>
+        <section aria-labelledby="hero-heading" className="hero-poster">
+          <picture className="poster-picture">
+            <source media="(max-width: 650px)" srcSet="/images/storefront/hero-mobile.jpg" />
+            <img
+              alt="An open Kawaiora gift hamper on pink satin"
+              src="/images/storefront/hero-desktop.jpg"
+              {...({ fetchPriority: 'high' } as Record<string, string>)}
+            />
+          </picture>
+          <div className="poster-copy">
+            <div className="poster-heading">
+              <h1 id="hero-heading">
+                Little things.
+                <br /> Bigger happiness.
+              </h1>
+              <p>Gift hampers and keepsakes, packed with love.</p>
+            </div>
+            <div className="actions">
+              <a className="primary" href="#shop">
+                Shop hampers
+              </a>{' '}
+              <a className="text-link" href="#builder">
+                Build your box
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="edit-heading" className="edit" id="gifts">
+          <h2 id="edit-heading">Kawaiora Collections</h2>
+          <div className="cards">
+            {PRODUCTS.map((product) => {
+              const wished = wishSet.has(product.id);
+              return (
+                <article className="gift-card" key={product.id}>
+                  <div className="gift-photo">
+                    <a
+                      aria-label={`View ${product.name}`}
+                      className="gift-image-link"
+                      href={`#product/${product.id}`}
+                    >
+                      <img
+                        alt=""
+                        data-photo={product.id}
+                        decoding="async"
+                        loading="lazy"
+                        src={product.image}
+                      />
+                    </a>
+                    <button
+                      aria-label={
+                        wished
+                          ? `Remove ${product.name} from wishlist`
+                          : `Save ${product.name} to wishlist`
+                      }
+                      aria-pressed={wished}
+                      className="gift-button gift-save"
+                      data-card-wish={product.id}
+                      onClick={() => {
+                        const nowWished = toggleWish(product.id);
+                        setGiftFeedback(
+                          product.name +
+                            (nowWished ? ' saved to your wishlist.' : ' removed from your wishlist.')
+                        );
+                      }}
+                      type="button"
+                    >
+                      <span aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="gift-info">
+                    <h3>
+                      <a href={`#product/${product.id}`}>{product.name}</a>
+                    </h3>
+                    <p className="price">
+                      {money(product.price)}
+                      {product.estimated ? (
+                        <>
+                          {' '}
+                          <small className="estimated-price">Estimated</small>
+                        </>
+                      ) : null}
+                    </p>
+                    <div className="card-actions">
+                      <a className="primary" href={`#buy/${product.id}`}>
+                        Buy now
+                      </a>
+                      <button
+                        aria-label={`Add ${product.name} to bag`}
+                        data-card-add={product.id}
+                        onClick={() => {
+                          const qty = addLine([product.id]);
+                          setGiftFeedback(`${product.name} in your bag · ${qty}`);
+                        }}
+                        type="button"
+                      >
+                        Add to bag
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <p className="gift-feedback" id="gift-feedback" role="status">
+            {giftFeedback}
+          </p>
+        </section>
+
+        <section aria-labelledby="styled-heading" className="style-gallery" id="styled">
+          <div className="style-heading">
+            <h2 id="styled-heading">Kawaiora in real life</h2>
+            <div aria-label="Gallery controls" className="look-controls">
+              <button
+                aria-controls="looks-track"
+                aria-label="Previous photos"
+                disabled={prevDisabled}
+                id="looks-prev"
+                onClick={() => scrollLooks(-1)}
+                type="button"
+              >
+                ←
+              </button>
+              <button
+                aria-controls="looks-track"
+                aria-label="Next photos"
+                disabled={nextDisabled}
+                id="looks-next"
+                onClick={() => scrollLooks(1)}
+                type="button"
+              >
+                →
+              </button>
+            </div>
+          </div>
+          <div
+            aria-label="Product photo gallery"
+            className="looks-track"
+            id="looks-track"
+            onScroll={updateLookControls}
+            ref={looksTrackRef}
+            tabIndex={0}
+          >
+            {LOOKS.map((look) => (
+              <figure className="look-card" key={look.image}>
+                <img
+                  alt={look.alt}
+                  decoding="async"
+                  loading="lazy"
+                  src={look.image}
+                  style={{ objectPosition: look.objectPosition }}
+                />
+                <figcaption>
+                  <strong>{look.alt}</strong>
+                  {look.productId ? <a href={`#product/${look.productId}`}>View product</a> : null}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+
+        <section aria-label="Gifting at Kawaiora" className="service-strip">
+          <a href="#builder">
+            <span>Make it personal</span>
+            <strong>Add a gift note to your box</strong>
+            <b aria-hidden="true">↗</b>
+          </a>
+          <a href="#offer-info">
+            <span>Welcome offer</span>
+            <strong>10% off with WELCOME10</strong>
+            <b aria-hidden="true">↓</b>
+          </a>
+        </section>
+
+        <section aria-labelledby="why-heading" className="why-kawaiora" id="why-kawaiora">
+          <div className="why-inner">
+            <div className="why-heading">
+              <span className="why-eyebrow">The Kawaiora difference</span>
+              <h2 id="why-heading">A little more thought in every gift.</h2>
+              <p>
+                From the first detail to the final delivery, we make gifting feel personal,
+                thoughtful and special.
+              </p>
+            </div>
+            <div className="why-grid">
+              <article className="why-card">
+                <div aria-hidden="true" className="why-icon">
+                  <svg viewBox="0 0 24 24">
+                    <rect height="12" rx="2" width="18" x="3" y="9" />
+                    <path d="M12 9v12M3 13h18M12 9H7.5a2.5 2.5 0 1 1 2.5-2.5C10 8 12 9 12 9Zm0 0h4.5A2.5 2.5 0 1 0 14 6.5C14 8 12 9 12 9Z" />
+                  </svg>
+                </div>
+                <h3>Thoughtfully Curated</h3>
+                <p>
+                  Discover carefully chosen hampers and keepsakes, brought together to make every
+                  occasion feel memorable.
+                </p>
+              </article>
+
+              <article className="why-card">
+                <div aria-hidden="true" className="why-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M12 3 14 8l5 2-5 2-2 5-2-5-5-2 5-2 2-5Z" />
+                    <path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z" />
+                  </svg>
+                </div>
+                <h3>Beautiful Packaging</h3>
+                <p>
+                  Elegant boxes, thoughtful finishing touches and lovely presentation make the
+                  unboxing part of the gift.
+                </p>
+              </article>
+
+              <article className="why-card">
+                <div aria-hidden="true" className="why-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+                  </svg>
+                </div>
+                <h3>Personal Touches</h3>
+                <p>
+                  Add a personal note and thoughtful details to make your present feel truly one of
+                  a kind.
+                </p>
+              </article>
+
+              <article className="why-card">
+                <div aria-hidden="true" className="why-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M3 7h11v12H3zM14 11h4l3 3v5h-7z" />
+                    <circle cx="7.5" cy="19" r="1.8" />
+                    <circle cx="17.5" cy="19" r="1.8" />
+                  </svg>
+                </div>
+                <h3>Delivery Made Clear</h3>
+                <p>
+                  Check delivery availability with your PIN code and choose from the dates shown at
+                  checkout.
+                </p>
+              </article>
+
+              <article className="why-card">
+                <div aria-hidden="true" className="why-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                </div>
+                <h3>Checkout with Confidence</h3>
+                <p>Choose from the payment methods presented securely during checkout.</p>
+              </article>
+
+              <article className="why-card">
+                <div aria-hidden="true" className="why-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" />
+                    <circle cx="12" cy="12" r="4" />
+                  </svg>
+                </div>
+                <h3>Create Your Own Box</h3>
+                <p>
+                  Choose your favourite gifts, add a note and put together a box that feels just
+                  right.
+                </p>
+              </article>
+
+              <article className="why-card">
+                <div aria-hidden="true" className="why-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" />
+                    <circle cx="12" cy="12" r="8.5" />
+                  </svg>
+                </div>
+                <h3>Gifts for Every Occasion</h3>
+                <p>
+                  Find thoughtful picks for birthdays, anniversaries, celebrations and those
+                  just-because moments.
+                </p>
+              </article>
+
+              <article className="why-card">
+                <div aria-hidden="true" className="why-icon">
+                  <svg viewBox="0 0 24 24">
+                    <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
+                  </svg>
+                </div>
+                <h3>Here to Help</h3>
+                <p>
+                  Need a hand choosing a hamper or planning a gift? Get in touch with the Kawaiora
+                  team.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Kawaiora service promises" className="kawaiora-promises">
+          <article className="kawaiora-promise">
+            <svg aria-label="Delivery truck" role="img" viewBox="0 0 64 64">
+              <path d="M5 17h34v29H5zM39 27h11l9 10v9H39z" />
+              <path d="M45 28v10h12M12 24h20v14H12zM18 24v8h8v-8" />
+              <circle cx="17" cy="49" r="5" />
+              <circle cx="49" cy="49" r="5" />
+              <path d="M22 49h22" />
+            </svg>
+            <h2>
+              Same day
+              <br />
+              dispatch
+            </h2>
+          </article>
+
+          <article className="kawaiora-promise">
+            <svg aria-label="Quality badge in a hand" role="img" viewBox="0 0 64 64">
+              <path d="M18 28c-4-3-8-1-10 2l-4 7 17 15c3 3 7 4 11 2l25-14c3-2 4-6 1-8-2-2-5-1-8 0L35 40" />
+              <path d="M22 45l-8-7M27 49l-6-6" />
+              <path d="M39 7l5 3 6-1 2 6 5 4-3 6 1 6-6 2-4 5-6-3-6 1-2-6-5-4 3-6-1-6 6-2z" />
+              <circle cx="42" cy="21" r="9" />
+              <path d="M38 21l3 3 5-6" />
+            </svg>
+            <h2>
+              High quality
+              <br />
+              material
+            </h2>
+          </article>
+
+          <article className="kawaiora-promise">
+            <svg aria-label="Handshake and exchange" role="img" viewBox="0 0 64 64">
+              <path d="M8 25l10-10 12 8-8 9-8-2-6 5-7-7zM56 25L46 15l-12 8 8 9 8-2 6 5 7-7z" />
+              <path d="M18 31l9 10c2 2 5 1 6-1 2 2 5 1 6-2 2 1 5 0 5-3l-8-9-7 4-6-3" />
+              <path d="M26 40l5 5c2 2 5 0 5-2M33 42l4 4c2 2 5 0 5-2" />
+              <path d="M25 8a14 14 0 0 1 22-2l3 3M50 3l1 6-7 1" />
+              <path d="M48 12a14 14 0 0 1-22 2l-3-3M23 17l-1-6 7-1" />
+            </svg>
+            <h2>
+              7 days exchange
+              <br />
+              and return
+            </h2>
+          </article>
+        </section>
+
+        <section aria-labelledby="faq-heading" className="questions" id="faqs">
+          <h2 id="faq-heading">Frequently asked questions</h2>
+          <details>
+            <summary>How should I care for my jewellery?</summary>
+            <p>
+              Store each piece separately in a dry pouch. Wipe it gently with a soft cloth after
+              wearing it and keep perfume and water away from the finish.
+            </p>
+          </details>
+          <details>
+            <summary>Can I wear the bracelet every day?</summary>
+            <p>
+              Take it off before swimming, showering or exercising. For details about the finish of
+              a particular piece, <Link href="/contact">ask Kawaiora</Link>.
+            </p>
+          </details>
+          <details>
+            <summary>Can I send a gift outside India?</summary>
+            <p>
+              <a href="https://wa.me/919893550915">Share the destination with Kawaiora</a> to
+              confirm delivery availability and the shipping cost before ordering.
+            </p>
+          </details>
+          <details>
+            <summary>How can I contact customer support?</summary>
+            <p>
+              Reach Kawaiora on <a href="https://wa.me/919893550915">WhatsApp</a> or email{' '}
+              <a href="mailto:kawaioralive@gmail.com">kawaioralive@gmail.com</a>.
+            </p>
+          </details>
+          <details>
+            <summary>When will my order arrive?</summary>
+            <p>
+              Delivery depends on the destination and the gifts you select. Include your PIN code
+              when requesting an estimate. For an existing order, use{' '}
+              <Link href="/track">order tracking</Link>.
+            </p>
+          </details>
+          <details>
+            <summary>How do I build my own gift box?</summary>
+            <p>
+              Open <a href="#builder">Build a Box</a>, select your gifts, add a personal note and
+              add the box to your bag. Review the items and quantities before sending your order
+              request.
+            </p>
+          </details>
+        </section>
+      </main>
+
+      <footer className="store-footer">
+        <div className="footer-brand">
+          <a aria-label="Kawaiora home" className="footer-home" href="#top">
+            <img
+              alt="Kawaiora"
+              height={52}
+              id="footer-wordmark"
+              src="/images/storefront/wordmark.png"
+              width={165}
+            />
+          </a>
+          <h3>Gifting updates</h3>
+          <p>Request email updates about gifts and offers.</p>
+          <form id="updates-form" onSubmit={handleUpdatesSubmit}>
+            <label htmlFor="updates-email">Email address</label>
+            <div className="email-row">
+              <input
+                autoComplete="email"
+                id="updates-email"
+                name="email"
+                onChange={(e) => setUpdatesEmail(e.target.value)}
+                placeholder="you@example.com"
+                required
+                type="email"
+                value={updatesEmail}
+              />
+              <button type="submit">Prepare email</button>
+            </div>
+          </form>
+          <p className="footer-hint">Send the request from your email app.</p>
+          <h3>Contact Kawaiora</h3>
+          <a href="tel:+919893550915">+91 98935 50915</a>
+          <a href="mailto:kawaioralive@gmail.com">kawaioralive@gmail.com</a>
+          <a href="https://wa.me/919893550915">Chat on WhatsApp</a>
+          <p>Prayagraj, Uttar Pradesh, India</p>
+        </div>
+
+        <div className="footer-right">
+          <div className="footer-columns">
+            <section>
+              <h3>Shop</h3>
+              <a href="#shop">All gifts</a>
+              <a href="#product/bloom">Bloom Hamper</a>
+              <a href="#product/tulip">Tulip Bracelet</a>
+              <a href="#builder">Build a box</a>
+              <a href="#wishlist">Wishlist</a>
+            </section>
+            <section id="offer-info">
+              <h3>Reviews &amp; offers</h3>
+              <Link href="/products/bloom-hamper">Bloom Hamper reviews</Link>
+              <p>
+                Welcome code
+                <br />
+                <strong>WELCOME10</strong>
+              </p>
+              <p>Ask Kawaiora to confirm the offer with your order.</p>
+            </section>
+            <section>
+              <h3>Community</h3>
+              <a href="https://www.instagram.com/kawaiora/">Instagram</a>
+              <a href="https://www.facebook.com/kawaiora">Facebook</a>
+              <a href="https://www.youtube.com/kawaiora">YouTube</a>
+            </section>
+            <section>
+              <h3>Quick links</h3>
+              <Link href="/about">About us</Link>
+              <Link href="/shipping">Shipping</Link>
+              <Link href="/returns">Returns &amp; refunds</Link>
+              <Link href="/privacy">Privacy policy</Link>
+              <Link href="/terms">Terms of service</Link>
+              <Link href="/corporate">Corporate gifting</Link>
+              <Link href="/track">Track an order</Link>
+              <a href="#faqs">FAQs</a>
+            </section>
+          </div>
+          <details>
+            <summary>Shop by colour</summary>
+            <a href="#product/tulip">Pink &amp; gold · Tulip Bracelet</a>
+          </details>
+          <details>
+            <summary>Shop by occasion</summary>
+            <a href="#occasion/Birthday">Birthday</a>
+            <a href="#occasion/Anniversary">Anniversary</a>
+            <a href="#occasion/Wedding">Wedding</a>
+          </details>
+        </div>
+      </footer>
+
+      <dialog
+        aria-labelledby="account-heading"
+        id="account-popup"
+        onClick={(e) => handleDialogBackdropClick(e, () => accountPopupRef.current?.close())}
+        ref={accountPopupRef}
+      >
+        <div className="account-layout">
+          <div aria-hidden="true" className="account-brand">
+            <img
+              alt=""
+              height={190}
+              id="account-wordmark"
+              src="/images/storefront/wordmark.png"
+              width={605}
+            />
+            <p>Little things. Bigger happiness.</p>
+          </div>
+          <div className="account-content">
+            <button
+              aria-label="Close sign-in"
+              autoFocus
+              className="icon close"
+              id="close-account"
+              onClick={() => accountPopupRef.current?.close()}
+              type="button"
+            >
+              ×
+            </button>
+            {authUser ? (
+              <>
+                <h2 id="account-heading">{authUser.name || 'Kawaiora Account'}</h2>
+                <p>{authUser.email}</p>
+                {authUser.role === 'admin' ? (
+                  <Link className="primary" href="/admin">
+                    Open Admin Dashboard
+                  </Link>
+                ) : (
+                  <Link className="primary" href="/orders">
+                    View my orders
+                  </Link>
+                )}
+                <button className="account-privacy" onClick={handleSignOut} type="button">
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <h2 id="account-heading">Sign in to Kawaiora</h2>
+                <p>Continue to your account on the Kawaiora store.</p>
+                <Link className="primary" href="/login">
+                  Continue to sign in
+                </Link>
+                <Link className="account-privacy" href="/privacy">
+                  Privacy policy
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      </dialog>
+
+      <dialog
+        aria-labelledby="panel-title"
+        id="store-panel"
+        onClick={(e) => handleDialogBackdropClick(e, goHome)}
+        ref={storePanelRef}
+      >
+        <div className="dialog-head">
+          <h2 id="panel-title" ref={panelTitleRef} tabIndex={-1}>
+            {panelHeading}
+          </h2>
+          <button aria-label="Close" className="icon close" onClick={goHome} type="button">
+            ×
+          </button>
+        </div>
+
+        <div id="panel-content">
+          {(effectiveView === 'shop' || effectiveView === 'occasion') && (() => {
+            const occasion =
+              effectiveView === 'occasion' && OCCASION_NAMES.includes(activeId as OccasionName)
+                ? (activeId as OccasionName)
+                : null;
+            const filtered = PRODUCTS.filter((p) => !occasion || p.occasions.includes(occasion));
+            return renderListings(filtered);
+          })()}
+
+          {effectiveView === 'product' && PRODUCT_MAP.has(activeId as ProductId) && (() => {
+            const p = PRODUCT_MAP.get(activeId as ProductId)!;
+            const wished = wishSet.has(p.id);
+            return (
+              <>
+                <img alt={p.name} className="detail-photo" src={p.image} />
+                <p className="price">{priceLabel(p)}</p>
+                <p className="more">{p.detail}</p>
+                <div className="choices">
+                  <button
+                    className="primary"
+                    data-add={p.id}
+                    onClick={() => {
+                      addLine([p.id]);
+                      setPanelFeedback('Added to your bag.');
+                    }}
+                    type="button"
+                  >
+                    Add to bag
+                  </button>
+                  <a className="primary" href={`#buy/${p.id}`}>
+                    Buy now
+                  </a>
+                  <button
+                    aria-pressed={wished}
+                    className="inline"
+                    data-wish={p.id}
+                    onClick={() => {
+                      const nowWished = toggleWish(p.id);
+                      setPanelFeedback(
+                        nowWished ? 'Saved to your wishlist.' : 'Removed from your wishlist.'
+                      );
+                    }}
+                    type="button"
+                  >
+                    {wished ? 'Remove from wishlist' : 'Save to wishlist'}
+                  </button>
+                </div>
+                <p id="feedback" role="status">
+                  {panelFeedback}
+                </p>
+                <a className="inline more" href="#bag">
+                  View bag
+                </a>
+              </>
+            );
+          })()}
+
+          {effectiveView === 'wishlist' &&
+            (wishes.length > 0 ? (
+              renderListings(PRODUCTS.filter((p) => wishSet.has(p.id)))
+            ) : (
+              <>
+                <p>Save a gift from its product page to find it here.</p>
+                <a className="primary more" href="#shop">
+                  Explore gifts
+                </a>
+              </>
+            ))}
+
+          {effectiveView === 'search' && (
+            <>
+              <label className="field">
+                Product name or keyword
+                <input
+                  id="query"
+                  onChange={(e) => setPanelQuery(e.target.value)}
+                  placeholder="Try hamper or bracelet"
+                  ref={searchInputRef}
+                  type="search"
+                  value={panelQuery}
+                />
+              </label>
+              <div id="hits">{renderListings(searchHits)}</div>
+              <p className="small" id="search-status" role="status">
+                {searchHits.length ? '' : 'No matching gifts. Try another search.'}
+              </p>
+            </>
+          )}
+
+          {effectiveView === 'builder' && (
+            <form id="custom" onSubmit={handleBuilderSubmit}>
+              <fieldset>
+                <legend>Choose your gifts</legend>
+                {PRODUCTS.map((p) => {
+                  const checked = builderParts.includes(p.id);
+                  return (
+                    <label className="choice" key={p.id}>
+                      <input
+                        checked={checked}
+                        name="part"
+                        onChange={(e) => {
+                          setBuilderStatus('');
+                          setBuilderParts((prev) =>
+                            e.target.checked
+                              ? [...prev, p.id]
+                              : prev.filter((item) => item !== p.id)
+                          );
+                        }}
+                        type="checkbox"
+                        value={p.id}
+                      />
+                      {p.name} · {priceLabel(p)}
+                    </label>
+                  );
+                })}
+              </fieldset>
+              <label className="field">
+                Personal gift note (optional)
+                <textarea
+                  maxLength={200}
+                  name="note"
+                  onChange={(e) => setBuilderNote(e.target.value)}
+                  rows={3}
+                  value={builderNote}
+                />
+              </label>
+              <p className="total" id="box-sub">
+                Gift subtotal <strong>{money(lineUnit(builderParts))}</strong>
+              </p>
+              <p id="box-status" role="status">
+                {builderStatus}
+              </p>
+              <button className="primary" type="submit">
+                Add box to bag
+              </button>
+            </form>
+          )}
+
+          {effectiveView === 'bag' &&
+            (bag.length === 0 ? (
+              <>
+                <p>Your bag is empty.</p>
+                <a className="primary more" href="#shop">
+                  Shop gifts
+                </a>
+              </>
+            ) : (
+              <>
+                {bag.map((line, i) => (
+                  <article className="bagline" key={`${line.parts.join('-')}-${line.box}-${line.note}-${i}`}>
+                    <strong>{lineName(line)}</strong>
+                    {line.note ? <p className="small">Gift note · {line.note}</p> : null}
+                    <p>{money(lineUnit(line.parts) * line.quantity)}</p>
+                    <div className="qty">
+                      <button
+                        aria-label="Decrease quantity"
+                        data-change="-1"
+                        data-line={i}
+                        onClick={() => changeLineQty(i, -1)}
+                        type="button"
+                      >
+                        −
+                      </button>
+                      <span>Qty {line.quantity}</span>
+                      <button
+                        aria-label="Increase quantity"
+                        data-change="1"
+                        data-line={i}
+                        disabled={line.quantity >= 99}
+                        onClick={() => changeLineQty(i, 1)}
+                        type="button"
+                      >
+                        +
+                      </button>
+                      <button
+                        className="inline remove"
+                        data-remove={i}
+                        onClick={() => removeBagLine(i)}
+                        type="button"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </article>
+                ))}
+                <p className="total">
+                  Gift subtotal <strong>{money(bagSubtotal)}</strong>
+                </p>
+                <p className="small">
+                  Kawaiora confirms stock, packaging, delivery and the final price before payment.
+                </p>
+                <a className="primary more" href="#review">
+                  Review order request
+                </a>
+              </>
+            ))}
+
+          {(effectiveView === 'review' ||
+            (effectiveView === 'buy' && PRODUCT_MAP.has(activeId as ProductId))) && (() => {
+            const direct = effectiveView === 'buy';
+            const items: BagLine[] = direct
+              ? [{ parts: [activeId as ProductId], quantity: 1, note: '', box: false }]
+              : bag;
+            const returnLink = direct ? `#product/${activeId}` : '#bag';
+            const returnLabel = direct ? 'Back to product' : 'Edit bag';
+            const message = buildOrderMessage(items);
+            const url = new URL('https://wa.me/919893550915');
+            url.searchParams.set('text', message);
+            return (
+              <>
+                <p className="order-preview">{message}</p>
+                <p className="small more">
+                  Continue to WhatsApp to review and send this request to Kawaiora.
+                </p>
+                <div className="choices">
+                  <a className="primary" href={url.href} rel="noopener" target="_blank">
+                    Continue to WhatsApp
+                  </a>
+                  <a className="inline" href={returnLink}>
+                    {returnLabel}
+                  </a>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      </dialog>
+    </div>
+  );
+}

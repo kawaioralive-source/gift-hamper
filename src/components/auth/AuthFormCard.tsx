@@ -122,25 +122,32 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
   };
 
   return (
-    <div className="w-full max-w-xl mx-auto rounded-3xl overflow-hidden shadow-xl border border-amber-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div className="w-full max-w-xl mx-auto rounded-2xl overflow-hidden shadow-xl border border-[#d7b7ad] bg-[#fffaf4]">
       <div className="p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
         <div className="text-center mb-7">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">🪔 A SEASON OF LOVE &amp; LIGHT ✨</p>
-          <h2 className="mt-2 font-serif text-2xl font-bold text-rose-950 dark:text-rose-100">
-            {brand.brand_name || 'Kawaiora Hampers'}
+          <img
+            src="/images/storefront/wordmark.png"
+            alt="Kawaiora"
+            className="mx-auto h-10 w-auto object-contain mb-3"
+          />
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#b94926]">
+            Kawaiora · Gift hampers and keepsakes
+          </p>
+          <h2 className="mt-2 font-serif text-2xl font-bold text-[#72051b]">
+            {mode === 'login' ? 'Sign in to Kawaiora' : 'Create your Kawaiora account'}
           </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Spread Love, Share the Sparkle 💫</p>
+          <p className="text-sm text-[#69575a] mt-1">Little things. Bigger happiness.</p>
         </div>
 
         {/* Mode Toggle Tabs: Sign In vs Create Account */}
-        <div className="flex p-1.5 bg-rose-50/70 dark:bg-slate-800/80 rounded-2xl border border-rose-100 dark:border-slate-700 mb-6">
+        <div className="flex p-1.5 bg-[#fbe6d7]/60 rounded-xl border border-[#d7b7ad]/70 mb-6">
           <button
             type="button"
             onClick={() => setMode('login')}
-            className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            className={`flex-1 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
               mode === 'login'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-md'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                ? 'bg-white text-[#72051b] shadow-sm'
+                : 'text-[#604c46] hover:text-[#72051b]'
             }`}
           >
             Sign In
@@ -148,10 +155,10 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
           <button
             type="button"
             onClick={() => setMode('register')}
-            className={`flex-1 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            className={`flex-1 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all ${
               mode === 'register'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-md'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                ? 'bg-white text-[#72051b] shadow-sm'
+                : 'text-[#604c46] hover:text-[#72051b]'
             }`}
           >
             Create Account
@@ -338,18 +345,18 @@ export function AuthFormCard({ initialMode }: AuthFormCardProps) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white shadow-lg shadow-rose-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+            className="w-full mt-2 py-3 px-4 rounded-lg font-bold text-xs sm:text-sm bg-[#72051b] hover:bg-[#520215] text-white shadow-md active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {loading ? (
               <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : mode === 'login' ? (
               <>
-                Sign In to {brand.brand_name || 'Kawaiora Hampers'}
+                Sign In to Kawaiora
                 <ArrowRight className="w-4 h-4" />
               </>
             ) : (
               <>
-                Create Gifting Account
+                Create Account
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

@@ -7,20 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   try {
     const accessToken = request.cookies.get('access_token')?.value;
-    let authUser: any = null;
-
-    if (accessToken) {
-      authUser = await verifyToken(accessToken);
-    }
-
-    if (!authUser) {
-      const authUserCookie = request.cookies.get('auth_user')?.value;
-      if (authUserCookie) {
-        try {
-          authUser = JSON.parse(authUserCookie);
-        } catch {}
-      }
-    }
+    const authUser = accessToken ? await verifyToken(accessToken) : null;
 
     if (!authUser || !authUser.email) {
       return NextResponse.json(

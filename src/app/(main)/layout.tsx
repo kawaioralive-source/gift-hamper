@@ -1,7 +1,5 @@
 import { Header } from '@/components/layout/Header';
-import { CartDrawer } from '@/components/cart/CartDrawer';
-import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
-import { WhatsAppConcierge } from '@/components/layout/WhatsAppConcierge';
+import { Footer } from '@/components/layout/Footer';
 
 export default function MainLayout({
   children,
@@ -9,11 +7,10 @@ export default function MainLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col pb-16 lg:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#fff9f1] text-[#301d1d]">
       <Header />
       <main className="flex-grow">{children}</main>
-      <MobileBottomNav />
-      <WhatsAppConcierge />
+      <Footer />
     </div>
   );
 }

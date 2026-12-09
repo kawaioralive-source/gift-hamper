@@ -1,68 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Facebook, Instagram, Mail, MapPin, Phone, Youtube } from 'lucide-react';
 import { useBrand } from '@/hooks/useBrand';
-
-const groups = [
-  {
-    title: 'Shop',
-    links: [
-      ['All Gift Hampers', '/shop'],
-      ['Birthday Hampers', '/occasions/birthday'],
-      ['Anniversary Hampers', '/occasions/anniversary'],
-      ['Wedding Hampers', '/occasions/wedding'],
-      ['Corporate Gifts', '/categories/corporate'],
-      ['Custom Builder', '/customize/new'],
-      ['Gift Cards', '/gift-cards'],
-    ],
-  },
-  {
-    title: 'Company',
-    links: [
-      ['About Us', '/about'],
-      ['Contact Us', '/contact'],
-      ['FAQs', '/faq'],
-      ['Blog', '/maintenance?section=blog'],
-      ['Careers', '/maintenance?section=careers'],
-      ['Press', '/maintenance?section=press'],
-    ],
-  },
-  {
-    title: 'Support',
-    links: [
-      ['Track Order', '/track'],
-      ['Shipping Info', '/shipping'],
-      ['Returns & Refunds', '/returns'],
-      ['Cancellation Policy', '/maintenance?section=cancellation-policy'],
-      ['Privacy Policy', '/privacy'],
-      ['Terms of Service', '/terms'],
-    ],
-  },
-];
-
-const socialLinks = [
-  { label: 'Facebook', href: 'https://facebook.com/kawaiora', icon: Facebook },
-  { label: 'Instagram', href: 'https://instagram.com/kawaiora', icon: Instagram },
-  { label: 'YouTube', href: 'https://youtube.com/kawaiora', icon: Youtube },
-];
-
-function FooterLinks({ title, links }: { title: string; links: string[][] }) {
-  return (
-    <section className="border-b border-white/15 pb-3 last:border-0 md:border-0 md:pb-0">
-      <h2 className="py-2 font-semibold text-white md:py-0 md:pb-3">{title}</h2>
-      <ul className="space-y-2 pb-2 text-sm md:pb-0">
-        {links.map(([label, href]) => (
-          <li key={href}>
-            <Link href={href} className="text-emerald-50/90 underline-offset-4 hover:text-white hover:underline">
-              {label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 export function Footer() {
   const { brand } = useBrand();
@@ -71,44 +10,76 @@ export function Footer() {
   const address = brand.support_address || 'Prayagraj, Uttar Pradesh, India';
 
   return (
-    <footer className="border-t border-emerald-900 bg-[#123A32] text-[#F7F4E9]">
-      <div className="container-custom px-4 py-7 sm:py-8">
-        <div className="grid gap-5 md:grid-cols-[1.5fr_repeat(3,1fr)] md:gap-8">
+    <footer className="bg-[#fff9ee] border-t border-[#d7b7ad] text-[#301d1d] font-sans">
+      <div className="container-custom px-4 py-8 sm:py-10">
+        <div className="grid gap-8 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div className="space-y-3">
-            <Link href="/" aria-label={`${brand.brand_short_name || 'Kawaiora Hampers'} home`} className="inline-flex items-center">
-              <span className="inline-flex rounded-xl bg-white px-3 py-1.5">
-                <img src={brand.logo_url || '/images/kawaiora-logo.png'} alt={brand.brand_name || 'Kawaiora Hampers'} className="h-9 w-auto max-w-[180px] object-contain" />
-              </span>
+            <Link href="/" aria-label="Kawaiora home" className="inline-flex items-center">
+              <img
+                src="/images/storefront/wordmark.png"
+                alt={brand.brand_name || 'Kawaiora'}
+                className="h-9 w-auto object-contain"
+              />
             </Link>
-            <p className="max-w-xs text-sm leading-5 text-emerald-50/90">
-              {brand.brand_tagline || "Thoughtful hampers for life's memorable moments."}
+            <p className="max-w-xs text-sm text-[#604c46]">
+              Gift hampers and keepsakes, packed with love.
             </p>
-            <div className="flex gap-2">
-              {socialLinks.map(({ label, href, icon: Icon }) => (
-                <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className="rounded-lg border border-white/25 p-2 text-white hover:bg-white/10">
-                  <Icon className="h-4 w-4" />
-                </a>
-              ))}
+            <div className="space-y-1 text-sm text-[#72051b]">
+              <a href={`tel:${phone.replace(/\s/g, '')}`} className="block hover:underline">
+                {phone}
+              </a>
+              <a href={`mailto:${email}`} className="block hover:underline">
+                {email}
+              </a>
+              <a
+                href="https://wa.me/919893550915"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block hover:underline"
+              >
+                Chat on WhatsApp
+              </a>
+              <p className="text-[#604c46]">{address}</p>
             </div>
           </div>
 
-          {groups.map(({ title, links }) => <FooterLinks key={title} title={title} links={links} />)}
+          <section>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#301d1d] mb-3">Shop</h3>
+            <ul className="space-y-1.5 text-sm text-[#72051b]">
+              <li><Link href="/#shop" className="hover:underline">All gifts</Link></li>
+              <li><Link href="/products/bloom-hamper" className="hover:underline">Bloom Hamper</Link></li>
+              <li><Link href="/products/pink-crystal-tulip-bracelet" className="hover:underline">Tulip Bracelet</Link></li>
+              <li><Link href="/#builder" className="hover:underline">Build a box</Link></li>
+              <li><Link href="/wishlist" className="hover:underline">Wishlist</Link></li>
+            </ul>
+          </section>
+
+          <section>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#301d1d] mb-3">Quick links</h3>
+            <ul className="space-y-1.5 text-sm text-[#72051b]">
+              <li><Link href="/about" className="hover:underline">About us</Link></li>
+              <li><Link href="/shipping" className="hover:underline">Shipping</Link></li>
+              <li><Link href="/returns" className="hover:underline">Returns &amp; refunds</Link></li>
+              <li><Link href="/privacy" className="hover:underline">Privacy policy</Link></li>
+              <li><Link href="/terms" className="hover:underline">Terms of service</Link></li>
+              <li><Link href="/corporate" className="hover:underline">Corporate gifting</Link></li>
+              <li><Link href="/track" className="hover:underline">Track an order</Link></li>
+            </ul>
+          </section>
+
+          <section>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#301d1d] mb-3">Community</h3>
+            <ul className="space-y-1.5 text-sm text-[#72051b]">
+              <li><a href="https://www.instagram.com/kawaiora/" target="_blank" rel="noopener noreferrer" className="hover:underline">Instagram</a></li>
+              <li><a href="https://www.facebook.com/kawaiora" target="_blank" rel="noopener noreferrer" className="hover:underline">Facebook</a></li>
+              <li><a href="https://www.youtube.com/kawaiora" target="_blank" rel="noopener noreferrer" className="hover:underline">YouTube</a></li>
+            </ul>
+          </section>
         </div>
 
-        <div className="mt-5 grid gap-2 border-t border-white/20 pt-4 text-sm text-emerald-50/90 sm:grid-cols-3">
-          <a href={`mailto:${email}`} className="flex items-center gap-2 hover:text-white"><Mail className="h-4 w-4 shrink-0" />{email}</a>
-          <a href={`tel:${phone.replace(/\s/g, '')}`} className="flex items-center gap-2 hover:text-white"><Phone className="h-4 w-4 shrink-0" />{phone}</a>
-          <span className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0" />{address}</span>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-2 border-t border-white/20 pt-3 text-xs text-emerald-50/85 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} {brand.brand_name || 'Kawaiora Hampers'}. All rights reserved.</p>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link href="/privacy" className="hover:text-white">Privacy</Link>
-            <Link href="/terms" className="hover:text-white">Terms</Link>
-            <Link href="/maintenance?section=cookie-policy" className="hover:text-white">Cookie policy</Link>
-            <Link href="/maintenance?section=accessibility" className="hover:text-white">Accessibility</Link>
-          </div>
+        <div className="mt-8 border-t border-[#d7b7ad] pt-4 text-xs text-[#604c46] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <p>© {new Date().getFullYear()} Kawaiora. All rights reserved.</p>
+          <p>Welcome offer: <strong>WELCOME10</strong> (10% off)</p>
         </div>
       </div>
     </footer>

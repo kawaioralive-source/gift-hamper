@@ -13,7 +13,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Modal } from '@/components/ui/Modal';
 import { toast } from 'react-hot-toast';
-import { createClient } from '@/lib/supabase/client';
 
 interface PromoCode {
   id: string;

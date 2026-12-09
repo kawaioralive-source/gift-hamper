@@ -100,7 +100,7 @@ export const itemSchema = z.object({
   stock: z.number().int().min(0).default(0),
   low_stock_threshold: z.number().int().min(0).default(5),
   track_inventory: z.boolean().default(true),
-  specifications: z.record(z.unknown()).optional().nullable(),
+  specifications: z.record(z.string(), z.unknown()).optional().nullable(),
   is_active: z.boolean().default(true),
 });
 

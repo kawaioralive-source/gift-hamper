@@ -2,11 +2,8 @@ import { SignJWT, jwtVerify } from 'jose';
 import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import type { AuthUser, SessionUser } from '@/types';
+import { getJwtSecretBytes, verifyAccessTokenEdge } from '@/lib/auth-edge';
 
-function getJwtSecret() {
-  const secret = (process.env.JWT_SECRET || 'kawaiora_botanical_secret_key_2026_secure').replace(/^\uFEFF/, '').trim();
-  return new TextEncoder().encode(secret);
-}
 const JWT_EXPIRY = process.env.JWT_EXPIRY || '7d';
 const REFRESH_EXPIRY = '30d';
 
@@ -23,7 +20,7 @@ export async function createAccessToken(user: AuthUser): Promise<string> {
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(JWT_EXPIRY)
-    .sign(getJwtSecret());
+    .sign(getJwtSecretBytes());
 }
 
 export async function createRefreshToken(userId: string): Promise<string> {
@@ -31,21 +28,16 @@ export async function createRefreshToken(userId: string): Promise<string> {
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(REFRESH_EXPIRY)
-    .sign(getJwtSecret());
+    .sign(getJwtSecretBytes());
 }
 
 export async function verifyToken(token: string): Promise<AuthUser | null> {
-  try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
-    return payload as unknown as AuthUser;
-  } catch {
-    return null;
-  }
+  return verifyAccessTokenEdge(token);
 }
 
 export async function verifyRefreshToken(token: string): Promise<{ userId: string } | null> {
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
+    const { payload } = await jwtVerify(token, getJwtSecretBytes());
     if (payload && (payload.userId || payload.sub)) {
       return { userId: String(payload.userId || payload.sub) };
     }
@@ -87,30 +79,12 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const cookieStore = cookies();
   const accessToken = cookieStore.get('access_token')?.value;
   const refreshToken = cookieStore.get('refresh_token')?.value;
-  const authUserCookie = cookieStore.get('auth_user')?.value;
 
   if (accessToken) {
     const user = await verifyToken(accessToken);
     if (user) {
       return { ...user, access_token: accessToken, refresh_token: refreshToken || '' };
     }
-  }
-
-  if (authUserCookie) {
-    try {
-      const parsed = JSON.parse(authUserCookie);
-      if (parsed && (parsed.email || parsed.id)) {
-        return {
-          id: String(parsed.id),
-          email: parsed.email,
-          name: parsed.name || 'Administrator',
-          role: parsed.role || 'user',
-          phone_verified: true,
-          access_token: accessToken || '',
-          refresh_token: refreshToken || '',
-        };
-      }
-    } catch {}
   }
 
   return null;

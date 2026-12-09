@@ -62,7 +62,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (target.is_default) addresses.forEach((address) => { if (address !== target) address.is_default = false; });
     return persist(NextResponse.json({ success: true, message: 'Address updated.', data: target }), addresses);
   } catch (error) {
-    if (error instanceof ZodError) return NextResponse.json({ success: false, error: error.errors[0]?.message || 'Invalid address.' }, { status: 400 });
+    if (error instanceof ZodError) return NextResponse.json({ success: false, error: error.issues[0]?.message || 'Invalid address.' }, { status: 400 });
     console.error('Addresses PATCH error:', error);
     return NextResponse.json({ success: false, error: 'Could not update this address.' }, { status: 500 });
   }

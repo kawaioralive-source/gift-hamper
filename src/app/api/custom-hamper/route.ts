@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json(
-        { success: false, error: error.errors[0].message },
+        { success: false, error: error.issues[0]?.message || 'Invalid custom hamper payload.' },
         { status: 400 }
       );
     }
