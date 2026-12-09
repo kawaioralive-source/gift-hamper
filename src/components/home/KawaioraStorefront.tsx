@@ -1172,69 +1172,115 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
 
   const renderCheckoutArea = (lines: BagLine[], isDirectBuy: boolean) => {
     const totals = computeCheckoutPricing(lines);
+    const amountToFree = Math.max(0, freeShippingThreshold - totals.discountedSubtotal);
+    const shippingProgress =
+      freeShippingThreshold > 0
+        ? Math.min(100, Math.round((totals.discountedSubtotal / freeShippingThreshold) * 100))
+        : 100;
+
     return (
       <div className="checkout-box" data-checkout-area="razorpay">
-        <h3 className="checkout-heading">Checkout with Razorpay</h3>
-
-        <div className="promo-row">
-          <input
-            aria-label="Promo code"
-            disabled={checkoutBusy}
-            onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
-            placeholder={promo ? `Promo code (try ${promo.code})` : 'Promo code (optional)'}
-            type="text"
-            value={promoCodeInput}
-          />
-          {appliedPromo ? (
-            <button
-              disabled={checkoutBusy}
-              onClick={() => {
-                setAppliedPromo(null);
-                setPromoCodeInput('');
-                setPromoFeedback('Promo code removed.');
-              }}
-              type="button"
-            >
-              Remove
-            </button>
-          ) : (
-            <button
-              disabled={applyingPromo || checkoutBusy}
-              onClick={() => handleApplyPromoCode(totals.subtotal)}
-              type="button"
-            >
-              {applyingPromo ? 'Checking...' : 'Apply'}
-            </button>
-          )}
+        <div className="checkout-header">
+          <div>
+            <h3 className="checkout-heading">Order Summary &amp; Checkout</h3>
+            <p className="checkout-subtitle">Handpacked in ivory &amp; wine ribbon packaging</p>
+          </div>
+          <span className="checkout-secure-pill">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            Razorpay Secured
+          </span>
         </div>
-        {promoFeedback ? (
-          <p className="small" role="status">
-            {promoFeedback}
-          </p>
-        ) : null}
+
+        <div className="checkout-shipping-meter">
+          <div className="checkout-shipping-label">
+            <span>
+              {amountToFree === 0 ? (
+                <strong className="free-unlocked">✓ Free delivery unlocked on your order</strong>
+              ) : (
+                <>
+                  Add <strong>{money(amountToFree)}</strong> more for free pan-India delivery
+                </>
+              )}
+            </span>
+            <span>{shippingProgress}%</span>
+          </div>
+          <div aria-hidden="true" className="checkout-progress-track">
+            <div className="checkout-progress-fill" style={{ width: `${shippingProgress}%` }} />
+          </div>
+        </div>
+
+        <div className="promo-card">
+          <div className="promo-row">
+            <input
+              aria-label="Promo code"
+              disabled={checkoutBusy}
+              onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+              placeholder={promo ? `Have a code? Try ${promo.code}` : 'Enter promo code (optional)'}
+              type="text"
+              value={promoCodeInput}
+            />
+            {appliedPromo ? (
+              <button
+                className="promo-remove-btn"
+                disabled={checkoutBusy}
+                onClick={() => {
+                  setAppliedPromo(null);
+                  setPromoCodeInput('');
+                  setPromoFeedback('Promo code removed.');
+                }}
+                type="button"
+              >
+                Remove
+              </button>
+            ) : (
+              <button
+                disabled={applyingPromo || checkoutBusy}
+                onClick={() => handleApplyPromoCode(totals.subtotal)}
+                type="button"
+              >
+                {applyingPromo ? 'Checking...' : 'Apply'}
+              </button>
+            )}
+          </div>
+          {promoFeedback ? (
+            <p className={appliedPromo ? 'promo-feedback ok' : 'promo-feedback'} role="status">
+              {promoFeedback}
+            </p>
+          ) : null}
+        </div>
 
         <div className="checkout-summary">
           <div className="checkout-row">
             <span>Gift subtotal</span>
-            <span>{money(totals.subtotal)}</span>
+            <span className="tabular">{money(totals.subtotal)}</span>
           </div>
           {totals.discountAmount > 0 && appliedPromo ? (
-            <div className="checkout-row">
+            <div className="checkout-row discount-row">
               <span>Promo ({appliedPromo.code})</span>
-              <span>−{money(totals.discountAmount)}</span>
+              <span className="tabular">−{money(totals.discountAmount)}</span>
             </div>
           ) : null}
           <div className="checkout-row">
-            <span>Delivery ({money(freeShippingThreshold)}+ free)</span>
-            <span>{totals.shippingAmount === 0 ? 'Free' : money(totals.shippingAmount)}</span>
+            <span>Courier delivery ({money(freeShippingThreshold)}+ free)</span>
+            <span className="tabular">
+              {totals.shippingAmount === 0 ? (
+                <em className="free-tag">Free</em>
+              ) : (
+                money(totals.shippingAmount)
+              )}
+            </span>
           </div>
           <div className="checkout-row total-row">
             <span>Total to pay</span>
-            <strong>{money(totals.totalAmount)}</strong>
+            <strong className="tabular">{money(totals.totalAmount)}</strong>
           </div>
         </div>
 
-        <form onSubmit={(e) => handleRazorpayCheckout(e, lines, isDirectBuy)}>
+        <form className="checkout-form-card" onSubmit={(e) => handleRazorpayCheckout(e, lines, isDirectBuy)}>
+          <div className="checkout-section-title">Delivery &amp; Contact Details</div>
           <label className="field">
             Full name
             <input
@@ -1279,7 +1325,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
               autoComplete="street-address"
               disabled={checkoutBusy}
               onChange={(e) => setCheckoutAddress(e.target.value)}
-              placeholder="House / Flat no., Street, Locality"
+              placeholder="House / Flat no., Building, Street, Locality"
               required
               rows={2}
               value={checkoutAddress}
@@ -1317,7 +1363,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
               disabled={checkoutBusy}
               maxLength={200}
               onChange={(e) => setCheckoutGiftNote(e.target.value)}
-              placeholder="Handwritten note included in your box"
+              placeholder="Handwritten note tucked inside your box"
               type="text"
               value={checkoutGiftNote}
             />
@@ -1329,29 +1375,39 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             </p>
           ) : null}
           {checkoutStatus ? (
-            <p className="small" role="status">
+            <p className="checkout-live-status" role="status">
               {checkoutStatus}
             </p>
           ) : null}
 
           <button className="primary pay-btn" disabled={checkoutBusy} type="submit">
-            {checkoutBusy
-              ? checkoutStatus || 'Processing payment...'
-              : `Pay ${money(totals.totalAmount)} with Razorpay`}
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <span>
+              {checkoutBusy
+                ? checkoutStatus || 'Processing payment...'
+                : `Pay ${money(totals.totalAmount)} with Razorpay`}
+            </span>
           </button>
-          <p className="checkout-note">
-            Secure payment powered by Razorpay (UPI, Cards, NetBanking &amp; Wallets).
-          </p>
+
+          <div className="payment-methods-strip" aria-label="Accepted payment methods">
+            <span>UPI</span>
+            <span>Cards</span>
+            <span>NetBanking</span>
+            <span>Wallets</span>
+          </div>
         </form>
 
-        <div className="choices">
+        <div className="checkout-footer-links">
           {isDirectBuy ? (
             <a className="inline" href={`#product/${activeId}`}>
-              Back to product
+              ← Back to product
             </a>
           ) : (
             <a className="inline" href="#review">
-              Need help? Order via WhatsApp
+              Need custom delivery coordination? Order via WhatsApp
             </a>
           )}
         </div>
@@ -2224,45 +2280,55 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             ) : (
               <>
                 <div className="bag-items">
-                  {bag.map((line, i) => (
-                    <article className="bagline" key={`${line.parts.join('-')}-${line.box}-${line.note}-${i}`}>
-                      <strong>{lineName(line)}</strong>
-                      {line.note ? <p className="small">Gift note · {line.note}</p> : null}
-                      <p>{money(lineUnit(line.parts) * line.quantity)}</p>
-                      <div className="qty">
-                        <button
-                          aria-label="Decrease quantity"
-                          data-change="-1"
-                          data-line={i}
-                          disabled={checkoutBusy}
-                          onClick={() => changeLineQty(i, -1)}
-                          type="button"
-                        >
-                          −
-                        </button>
-                        <span>Qty {line.quantity}</span>
-                        <button
-                          aria-label="Increase quantity"
-                          data-change="1"
-                          data-line={i}
-                          disabled={checkoutBusy || line.quantity >= 99}
-                          onClick={() => changeLineQty(i, 1)}
-                          type="button"
-                        >
-                          +
-                        </button>
-                        <button
-                          className="inline remove"
-                          data-remove={i}
-                          disabled={checkoutBusy}
-                          onClick={() => removeBagLine(i)}
-                          type="button"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </article>
-                  ))}
+                  {bag.map((line, i) => {
+                    const thumbProduct = productMap.get(line.parts[0]);
+                    return (
+                      <article className="bagline" key={`${line.parts.join('-')}-${line.box}-${line.note}-${i}`}>
+                        <div className="bagline-top">
+                          {thumbProduct?.image ? (
+                            <img alt="" className="bagline-thumb" src={thumbProduct.image} />
+                          ) : null}
+                          <div className="bagline-info">
+                            <strong>{lineName(line)}</strong>
+                            {line.note ? <p className="bagline-note">Note: {line.note}</p> : null}
+                          </div>
+                          <span className="bagline-price">{money(lineUnit(line.parts) * line.quantity)}</span>
+                        </div>
+                        <div className="qty">
+                          <button
+                            aria-label="Decrease quantity"
+                            data-change="-1"
+                            data-line={i}
+                            disabled={checkoutBusy}
+                            onClick={() => changeLineQty(i, -1)}
+                            type="button"
+                          >
+                            −
+                          </button>
+                          <span>Qty {line.quantity}</span>
+                          <button
+                            aria-label="Increase quantity"
+                            data-change="1"
+                            data-line={i}
+                            disabled={checkoutBusy || line.quantity >= 99}
+                            onClick={() => changeLineQty(i, 1)}
+                            type="button"
+                          >
+                            +
+                          </button>
+                          <button
+                            className="inline remove"
+                            data-remove={i}
+                            disabled={checkoutBusy}
+                            onClick={() => removeBagLine(i)}
+                            type="button"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
                 {renderCheckoutArea(bag, false)}
               </>
@@ -2277,8 +2343,14 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                 <>
                   <div className="bag-items">
                     <article className="bagline">
-                      <strong>{p.name}</strong>
-                      <p>{money(p.price)} · Qty 1</p>
+                      <div className="bagline-top">
+                        {p.image ? <img alt="" className="bagline-thumb" src={p.image} /> : null}
+                        <div className="bagline-info">
+                          <strong>{p.name}</strong>
+                          <p className="bagline-note">Direct checkout · Qty 1</p>
+                        </div>
+                        <span className="bagline-price">{money(p.price)}</span>
+                      </div>
                     </article>
                   </div>
                   {renderCheckoutArea(directLines, true)}
@@ -2289,8 +2361,11 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
           {effectiveView === 'payment-success' && completedPayment && (
             <div className="payment-done" id="payment-confirmation">
               <div className="payment-banner" role="status">
-                <strong>Payment Done ✓</strong>
-                Your payment was received and your order #{completedPayment.orderNumber} is confirmed with Kawaiora.
+                <div className="payment-check" aria-hidden="true">✓</div>
+                <div>
+                  <strong>Payment Done ✓</strong>
+                  Your payment was received and order #{completedPayment.orderNumber} is confirmed with Kawaiora.
+                </div>
               </div>
 
               <div className="receipt-card">
@@ -2300,7 +2375,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                 </div>
                 <div className="checkout-row">
                   <span>Payment status</span>
-                  <strong>Paid</strong>
+                  <span className="paid-pill">Paid</span>
                 </div>
                 <div className="checkout-row">
                   <span>Payment method</span>
@@ -2308,36 +2383,39 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                 </div>
                 <div className="checkout-row">
                   <span>Razorpay Payment ID</span>
-                  <span>{completedPayment.paymentId}</span>
+                  <span className="mono">{completedPayment.paymentId}</span>
                 </div>
                 <div className="checkout-row">
                   <span>Receipt</span>
-                  <span>{completedPayment.receiptId}</span>
+                  <span className="mono">{completedPayment.receiptId}</span>
                 </div>
                 <div className="checkout-row total-row">
                   <span>Amount paid</span>
-                  <strong>{money(completedPayment.totalAmount)}</strong>
+                  <strong className="tabular">{money(completedPayment.totalAmount)}</strong>
                 </div>
               </div>
 
               <div className="receipt-card">
-                <strong>Ordered products</strong>
+                <div className="checkout-section-title">Ordered Products</div>
                 {completedPayment.items.map((item, idx) => (
                   <div className="receipt-item" key={`${item.id}-${idx}`}>
-                    <div>
-                      <strong>{item.name}</strong>
-                      <p className="small">Qty {item.quantity}</p>
-                      {item.custom_hamper?.parts?.length ? (
-                        <p className="small">
-                          Includes: {item.custom_hamper.parts.map((pt) => pt.name).join(', ')}
-                        </p>
-                      ) : null}
+                    <div className="receipt-item-main">
+                      {item.image ? <img alt="" className="bagline-thumb" src={item.image} /> : null}
+                      <div>
+                        <strong>{item.name}</strong>
+                        <p className="small">Qty {item.quantity}</p>
+                        {item.custom_hamper?.parts?.length ? (
+                          <p className="small">
+                            Includes: {item.custom_hamper.parts.map((pt) => pt.name).join(', ')}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
-                    <strong>{money(item.total_price)}</strong>
+                    <strong className="tabular">{money(item.total_price)}</strong>
                   </div>
                 ))}
                 {completedPayment.deliveryAddress ? (
-                  <p className="small">Delivering to: {completedPayment.deliveryAddress}</p>
+                  <p className="receipt-address">Delivering to: {completedPayment.deliveryAddress}</p>
                 ) : null}
               </div>
 
