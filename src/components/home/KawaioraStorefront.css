@@ -983,7 +983,7 @@ body:has(.kawaiora-front) {
     height: 20px;
   }
 
-  .kawaiora-front .tools .icon[href="#search"] {
+  .kawaiora-front .tools .icon[href="/search"] {
     display: none;
   }
 
@@ -1050,7 +1050,7 @@ body:has(.kawaiora-front) {
 }
 
 .kawaiora-front .card img[data-photo="bloom"],
-.kawaiora-front .itemrow[href="#product/bloom"] img {
+.kawaiora-front .itemrow[href="/product/bloom"] img {
   object-fit: contain;
 }
 

@@ -15,7 +15,14 @@ import {
   StorefrontProduct,
   StorefrontPromo,
   calculateOrderTotals,
+  normalizeIndianPhone,
 } from '@/lib/storefront-defaults';
+import {
+  STOREFRONT_INFO_VIEWS,
+  normalizeStorefrontHref,
+  parseStorefrontPathname,
+  storefrontRouteToPath,
+} from '@/lib/storefront-routes';
 import './KawaioraStorefront.css';
 
 type ProductId = string;
@@ -242,18 +249,6 @@ function AnnouncementGroup({
   );
 }
 
-const INFO_VIEWS = new Set([
-  'delivery',
-  'shipping',
-  'about',
-  'returns',
-  'privacy',
-  'terms',
-  'corporate',
-  'track',
-  'contact',
-]);
-
 function buildInfoContent(brand: StorefrontBrand, waDigits: string): Record<
   string,
   {
@@ -269,7 +264,7 @@ function buildInfoContent(brand: StorefrontBrand, waDigits: string): Record<
         `Most hampers dispatch within 24–48 hours from ${brand.supportAddress}. Standard pan-India courier delivery typically arrives within 3–6 working days depending on your destination.`,
         `${brand.brandName} confirms stock, luxury ribbon packaging, delivery availability, and exact courier charges before you complete payment.`,
       ],
-      primaryCta: { label: 'Build a gift box', href: '#builder' },
+      primaryCta: { label: 'Build a gift box', href: '/builder' },
     },
     about: {
       title: `About ${brand.brandName}`,
@@ -277,7 +272,7 @@ function buildInfoContent(brand: StorefrontBrand, waDigits: string): Record<
         `${brand.tagline} ${brand.brandName} crafts thoughtful gift hampers, keepsake jewellery boxes, and custom gifting suites designed to arrive ready to gift.`,
         `Every hamper is packed in-house in ${brand.supportAddress} with signature wine-and-ivory presentation and optional handwritten gift notes.`,
       ],
-      primaryCta: { label: 'Shop gifts', href: '#shop' },
+      primaryCta: { label: 'Shop gifts', href: '/shop' },
     },
     returns: {
       title: 'Returns & refunds',
@@ -297,7 +292,7 @@ function buildInfoContent(brand: StorefrontBrand, waDigits: string): Record<
         `${brand.brandName} collects only the contact, recipient, and delivery details required to prepare and deliver your gift hamper or process your inquiry.`,
         'Your bag and wishlist stay saved on your device locally until you choose to send a request or sign in. We never sell customer data to third parties.',
       ],
-      primaryCta: { label: 'Back to store', href: '#top' },
+      primaryCta: { label: 'Back to store', href: '/' },
     },
     terms: {
       title: 'Terms of service',
@@ -305,7 +300,7 @@ function buildInfoContent(brand: StorefrontBrand, waDigits: string): Record<
         'Product prices listed are inclusive of curated presentation unless custom corporate quantities or express couriers are requested.',
         'All custom box orders and estimated keepsake prices are confirmed with exact stock availability and shipping fees before payment.',
       ],
-      primaryCta: { label: 'Shop gifts', href: '#shop' },
+      primaryCta: { label: 'Shop gifts', href: '/shop' },
     },
     corporate: {
       title: 'Corporate & bulk gifting',
@@ -340,7 +335,27 @@ function buildInfoContent(brand: StorefrontBrand, waDigits: string): Record<
   };
 }
 
-export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefrontData }) {
+function toAbsoluteAssetUrl(urlOrPath: string): string | undefined {
+  const raw = String(urlOrPath || '').trim();
+  if (!raw) return undefined;
+  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+  if (typeof window !== 'undefined') {
+    try {
+      return new URL(raw, window.location.origin).href;
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+export function KawaioraStorefront({
+  initialData,
+  initialRoute,
+}: {
+  initialData?: LiveStorefrontData;
+  initialRoute?: { view: string; id: string; scrollTarget?: string };
+}) {
   const products = initialData ? initialData.products : DEFAULT_STOREFRONT_PRODUCTS;
   const brand = initialData?.brand ?? DEFAULT_STOREFRONT_BRAND;
   const promo = initialData !== undefined ? initialData.promo : DEFAULT_STOREFRONT_PROMO;
@@ -429,8 +444,11 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
   const [updatesEmail, setUpdatesEmail] = useState('');
   const [giftFeedback, setGiftFeedback] = useState('');
 
-  // Store panel dialog state
-  const [hashRoute, setHashRoute] = useState<{ view: string; id: string }>({ view: '', id: '' });
+  // Store panel dialog state (path-driven URL routing)
+  const [storeRoute, setStoreRoute] = useState<{ view: string; id: string }>(() =>
+    initialRoute ? { view: initialRoute.view, id: initialRoute.id } : { view: '', id: '' }
+  );
+  const pendingOrderRef = useRef<{ fingerprint: string; order: any } | null>(null);
   const [panelQuery, setPanelQuery] = useState('');
   const [panelFeedback, setPanelFeedback] = useState('');
   const [builderParts, setBuilderParts] = useState<ProductId[]>([]);
@@ -487,65 +505,124 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
     }
   }, []);
 
-  const syncFromHash = useCallback(() => {
-    const raw = window.location.hash.slice(1);
-    const [view = '', id = ''] = raw.split('/');
-    if (occasionMenuRef.current) occasionMenuRef.current.open = false;
+  const applyRouteState = useCallback(
+    (view: string, id: string, scrollTarget?: string) => {
+      if (occasionMenuRef.current) occasionMenuRef.current.open = false;
 
-    const isPanelView =
-      view === 'shop' ||
-      view === 'occasion' ||
-      (view === 'product' && productMap.has(id as ProductId)) ||
-      view === 'wishlist' ||
-      view === 'search' ||
-      view === 'builder' ||
-      view === 'bag' ||
-      view === 'review' ||
-      (view === 'payment-success' && Boolean(completedPaymentRef.current)) ||
-      INFO_VIEWS.has(view) ||
-      (view === 'buy' && productMap.has(id as ProductId) && (productMap.get(id as ProductId)?.stock ?? 0) > 0);
+      const isPanelView =
+        view === 'shop' ||
+        view === 'occasion' ||
+        (view === 'product' && productMap.has(id as ProductId)) ||
+        view === 'wishlist' ||
+        view === 'search' ||
+        view === 'builder' ||
+        view === 'bag' ||
+        view === 'review' ||
+        (view === 'payment-success' && Boolean(completedPaymentRef.current)) ||
+        STOREFRONT_INFO_VIEWS.has(view) ||
+        (view === 'buy' &&
+          productMap.has(id as ProductId) &&
+          (productMap.get(id as ProductId)?.stock ?? 0) > 0);
 
-    if (!isPanelView) {
-      setHashRoute({ view: '', id: '' });
-      if (storePanelRef.current?.open) {
-        storePanelRef.current.close();
+      if (!isPanelView) {
+        setStoreRoute({ view: '', id: '' });
+        if (storePanelRef.current?.open) {
+          storePanelRef.current.close();
+        }
+        if (scrollTarget) {
+          requestAnimationFrame(() => {
+            document.getElementById(scrollTarget)?.scrollIntoView({ behavior: 'smooth' });
+          });
+        }
+        return;
       }
+
+      setPanelFeedback('');
+      if (view === 'search') {
+        if (pendingSearchRef.current !== null) {
+          setPanelQuery(pendingSearchRef.current);
+          pendingSearchRef.current = null;
+        } else {
+          setPanelQuery('');
+        }
+      }
+      if (view === 'builder') {
+        setBuilderParts([]);
+        setBuilderNote('');
+        setBuilderStatus('');
+      }
+
+      setStoreRoute({ view, id });
+
+      requestAnimationFrame(() => {
+        const dialog = storePanelRef.current;
+        if (!dialog) return;
+        if (!dialog.open) {
+          dialog.showModal();
+        }
+        dialog.scrollTop = 0;
+        if (view === 'search') {
+          searchInputRef.current?.focus();
+        } else {
+          panelTitleRef.current?.focus();
+        }
+      });
+    },
+    [productMap]
+  );
+
+  const syncFromLocation = useCallback(() => {
+    if (typeof window === 'undefined') return;
+
+    // Normalize any legacy #hash URL (e.g. from bookmarks or old links) to a clean path
+    const rawHash = window.location.hash;
+    if (rawHash && rawHash.length > 1) {
+      const legacyTarget = normalizeStorefrontHref(rawHash, '');
+      if (legacyTarget && legacyTarget.startsWith('/')) {
+        window.history.replaceState(null, '', legacyTarget);
+      }
+    }
+
+    const parsed = parseStorefrontPathname(window.location.pathname, products);
+    if (!parsed) {
+      applyRouteState('', '');
       return;
     }
-
-    setPanelFeedback('');
-    if (view === 'search') {
-      if (pendingSearchRef.current !== null) {
-        setPanelQuery(pendingSearchRef.current);
-        pendingSearchRef.current = null;
-      } else {
-        setPanelQuery('');
-      }
+    if (parsed.canonicalPath !== window.location.pathname) {
+      window.history.replaceState(null, '', parsed.canonicalPath);
     }
-    if (view === 'builder') {
-      setBuilderParts([]);
-      setBuilderNote('');
-      setBuilderStatus('');
-    }
+    applyRouteState(parsed.view, parsed.id, parsed.scrollTarget);
+  }, [applyRouteState, products]);
 
-    setHashRoute({ view, id });
-
-    requestAnimationFrame(() => {
-      const dialog = storePanelRef.current;
-      if (!dialog) return;
-      if (!dialog.open) {
-        dialog.showModal();
+  const navigateTo = useCallback(
+    (rawTarget: string, replace = false) => {
+      const normalized = normalizeStorefrontHref(rawTarget);
+      if (
+        normalized.startsWith('http://') ||
+        normalized.startsWith('https://') ||
+        normalized.startsWith('mailto:') ||
+        normalized.startsWith('tel:')
+      ) {
+        window.location.href = normalized;
+        return;
       }
-      dialog.scrollTop = 0;
-      if (view === 'search') {
-        searchInputRef.current?.focus();
-      } else {
-        panelTitleRef.current?.focus();
+      if (accountPopupRef.current?.open) {
+        accountPopupRef.current.close();
       }
-    });
-  }, [productMap]);
+      if (typeof window !== 'undefined') {
+        if (normalized === '/' && window.location.pathname === '/' && !storePanelRef.current?.open) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        if (window.location.pathname !== normalized || window.location.hash) {
+          window.history[replace ? 'replaceState' : 'pushState'](null, '', normalized);
+        }
+      }
+      syncFromLocation();
+    },
+    [syncFromLocation]
+  );
 
-  // Load saved bag/wishlist, auth state, and hash route on mount
+  // Load saved bag/wishlist, auth state, and current path route on mount
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -571,7 +648,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
       // Ignore invalid localStorage
     }
     setHydrated(true);
-    syncFromHash();
+    syncFromLocation();
 
     if (typeof document !== 'undefined' && document.cookie.includes('auth_user=')) {
       fetch('/api/auth/me')
@@ -585,13 +662,17 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
         })
         .catch(() => {});
     }
-  }, [productMap, syncFromHash, validLine]);
+  }, [productMap, syncFromLocation, validLine]);
 
   useEffect(() => {
-    const onHashChange = () => syncFromHash();
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [syncFromHash]);
+    const onPopOrHash = () => syncFromLocation();
+    window.addEventListener('popstate', onPopOrHash);
+    window.addEventListener('hashchange', onPopOrHash);
+    return () => {
+      window.removeEventListener('popstate', onPopOrHash);
+      window.removeEventListener('hashchange', onPopOrHash);
+    };
+  }, [syncFromLocation]);
 
   // Close Shop <details> menu on outside click or Escape
   useEffect(() => {
@@ -618,8 +699,33 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
 
   // Dialog native cancel/close handlers
   const goHome = useCallback(() => {
-    window.location.hash = 'top';
-  }, []);
+    navigateTo('/');
+  }, [navigateTo]);
+
+  const handleStorefrontClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return;
+      }
+      const anchor = (e.target as HTMLElement | null)?.closest('a');
+      if (!anchor) return;
+      if (anchor.getAttribute('target') === '_blank' || anchor.hasAttribute('download')) return;
+      const href = anchor.getAttribute('href') || '';
+      if (!href || href.startsWith('http://') || href.startsWith('https://') || href.startsWith('mailto:') || href.startsWith('tel:')) {
+        return;
+      }
+      if (href.startsWith('/admin') || href.startsWith('/login') || href.startsWith('/register')) {
+        return;
+      }
+      const normalized = normalizeStorefrontHref(href, '');
+      if (!normalized) return;
+      if (normalized === '/' || parseStorefrontPathname(normalized, products)) {
+        e.preventDefault();
+        navigateTo(normalized);
+      }
+    },
+    [navigateTo, products]
+  );
 
   useEffect(() => {
     const panel = storePanelRef.current;
@@ -698,6 +804,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
         nextBag = [...bag, { parts, note, box, quantity: 1 }];
       }
       setBag(nextBag);
+      pendingOrderRef.current = null;
       persistState(nextBag, wishes);
       return resultingQty;
     },
@@ -713,6 +820,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
         ? bag.filter((_, i) => i !== index)
         : bag.map((line, i) => (i === index ? { ...line, quantity: nextQty } : line));
     setBag(nextBag);
+    pendingOrderRef.current = null;
     persistState(nextBag, wishes);
   };
 
@@ -720,17 +828,14 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
     if (!bag[index]) return;
     const nextBag = bag.filter((_, i) => i !== index);
     setBag(nextBag);
+    pendingOrderRef.current = null;
     persistState(nextBag, wishes);
   };
 
   const handleHeaderSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     pendingSearchRef.current = headerQuery.trim();
-    if (window.location.hash === '#search') {
-      syncFromHash();
-    } else {
-      window.location.hash = 'search';
-    }
+    navigateTo('/search');
   };
 
   const handleUpdatesSubmit = (e: React.FormEvent) => {
@@ -760,7 +865,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
       return;
     }
     addLine(builderParts, builderNote.trim().slice(0, 200), true);
-    window.location.hash = 'bag';
+    navigateTo('/bag');
   };
 
   const handleSignOut = async () => {
@@ -868,7 +973,8 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
     if (checkoutBusy || lines.length === 0) return;
 
     const cleanName = checkoutName.trim();
-    const cleanPhone = checkoutPhone.trim();
+    const phoneCheck = normalizeIndianPhone(checkoutPhone);
+    const cleanPhone = phoneCheck.digits;
     const cleanEmail = checkoutEmail.trim();
     const cleanAddr = checkoutAddress.trim();
     const cleanCity = checkoutCity.trim();
@@ -879,8 +985,8 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
       setCheckoutError('Please enter your full name.');
       return;
     }
-    if (cleanPhone.replace(/\D/g, '').length < 10) {
-      setCheckoutError('Please enter a valid 10-digit phone number.');
+    if (!phoneCheck.valid) {
+      setCheckoutError('Please enter a valid 10-digit mobile number.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -945,37 +1051,55 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
           ? appliedPromo.code
           : '';
 
-      const orderRes = await fetch('/api/orders', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey,
-        },
-        body: JSON.stringify({
-          customer_name: cleanName,
-          customer_email: cleanEmail,
-          customer_phone: cleanPhone,
-          recipient_name: cleanName,
-          recipient_phone: cleanPhone,
-          recipient_address: {
-            address_line_1: cleanAddr,
-            city: cleanCity,
-            postal_code: cleanPin,
-            country: 'India',
-          },
-          gift_message: mergedGiftMessage,
-          promo_code: activePromoCode,
-          payment_method: 'razorpay',
-          items: apiItems,
-        }),
+      const fingerprint = JSON.stringify({
+        items: apiItems,
+        cleanName,
+        cleanPhone,
+        cleanEmail,
+        cleanAddr,
+        cleanCity,
+        cleanPin,
+        mergedGiftMessage,
+        activePromoCode,
       });
-      const orderJson = await orderRes.json();
-      if (!orderRes.ok || !orderJson?.success || !orderJson?.data) {
-        throw new Error(orderJson?.error || 'Could not create your order. Please check your details.');
+
+      let savedOrder =
+        pendingOrderRef.current?.fingerprint === fingerprint ? pendingOrderRef.current.order : null;
+
+      if (!savedOrder) {
+        const orderRes = await fetch('/api/orders', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': idempotencyKey,
+          },
+          body: JSON.stringify({
+            customer_name: cleanName,
+            customer_email: cleanEmail,
+            customer_phone: cleanPhone,
+            recipient_name: cleanName,
+            recipient_phone: cleanPhone,
+            recipient_address: {
+              address_line_1: cleanAddr,
+              city: cleanCity,
+              postal_code: cleanPin,
+              country: 'India',
+            },
+            gift_message: mergedGiftMessage,
+            promo_code: activePromoCode,
+            payment_method: 'razorpay',
+            items: apiItems,
+          }),
+        });
+        const orderJson = await orderRes.json();
+        if (!orderRes.ok || !orderJson?.success || !orderJson?.data) {
+          throw new Error(orderJson?.error || 'Could not create your order. Please check your details.');
+        }
+        savedOrder = orderJson.data;
+        pendingOrderRef.current = { fingerprint, order: savedOrder };
       }
 
-      const savedOrder = orderJson.data;
       setCheckoutStatus('Opening Razorpay payment...');
 
       const rzpOrderRes = await fetch('/api/payments/razorpay/create-order', {
@@ -1018,14 +1142,18 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
         currency: currency || 'INR',
         name: brand.brandName,
         description: `Order #${orderNumber}`,
-        image: brand.logoUrl,
+        image: toAbsoluteAssetUrl(brand.logoUrl),
         order_id: razorpayOrderId,
         prefill: {
           name: cleanName,
           email: cleanEmail,
-          contact: cleanPhone,
+          contact: phoneCheck.e164,
         },
-        theme: { color: '#61102a' },
+        retry: {
+          enabled: true,
+          max_count: 3,
+        },
+        theme: { color: '#72051b' },
         modal: {
           ondismiss: () => {
             setCheckoutBusy(false);
@@ -1084,6 +1212,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             };
 
             completedPaymentRef.current = summary;
+            pendingOrderRef.current = null;
             setCompletedPayment(summary);
             if (!isDirectBuy) {
               setBag([]);
@@ -1095,7 +1224,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             setCheckoutStatus('');
             setCheckoutError('');
             setCheckoutBusy(false);
-            window.location.hash = 'payment-success';
+            navigateTo('/payment-success');
           } catch (verifyErr) {
             setCheckoutBusy(false);
             setCheckoutStatus('');
@@ -1109,10 +1238,33 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
       });
 
       rzp.on('payment.failed', (failRes: any) => {
+        const desc = failRes?.error?.description || 'Payment did not complete. Please try again.';
+        const code = failRes?.error?.code || '';
+        const reason = failRes?.error?.reason || '';
+        const failedPaymentId = failRes?.error?.metadata?.payment_id || '';
+        const failedOrderId = failRes?.error?.metadata?.order_id || razorpayOrderId;
+
+        fetch('/api/payments/razorpay/failed', {
+          method: 'POST',
+          credentials: 'same-origin',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            order_id: savedOrder.id,
+            razorpay_payment_id: failedPaymentId,
+            razorpay_order_id: failedOrderId,
+            error_code: code,
+            error_description: desc,
+            error_reason: reason,
+          }),
+        }).catch(() => {});
+
         setCheckoutBusy(false);
         setCheckoutStatus('');
         setCheckoutError(
-          failRes?.error?.description || 'Payment did not complete. Please try again.'
+          reason === 'payment_risk_check_failed' && desc.toLowerCase().includes('website')
+            ? `${desc} Please retry on ${typeof window !== 'undefined' ? window.location.origin : 'https://www.kawaiora.in'}.`
+            : desc
         );
         if (storePanelRef.current && !storePanelRef.current.open) {
           storePanelRef.current.showModal();
@@ -1133,8 +1285,8 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
   };
 
   // Compute panel view content
-  const activeView = hashRoute.view;
-  const activeId = hashRoute.id;
+  const activeView = storeRoute.view;
+  const activeId = storeRoute.id;
   const effectiveView = activeView === 'review' && bag.length === 0 ? 'bag' : activeView;
   const infoKey = effectiveView === 'shipping' ? 'delivery' : effectiveView;
 
@@ -1402,11 +1554,11 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
 
         <div className="checkout-footer-links">
           {isDirectBuy ? (
-            <a className="inline" href={`#product/${activeId}`}>
+            <a className="inline" href={`/product/${activeId}`}>
               ← Back to product
             </a>
           ) : (
-            <a className="inline" href="#review">
+            <a className="inline" href="/review">
               Need custom delivery coordination? Order via WhatsApp
             </a>
           )}
@@ -1417,7 +1569,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
 
   const renderListings = (items: StorefrontProduct[]) =>
     items.map((p) => (
-      <a className="itemrow" href={`#product/${p.id}`} key={p.id}>
+      <a className="itemrow" href={`/product/${p.id}`} key={p.id}>
         <img alt="" src={p.image} />
         <span>
           <strong>{p.name}</strong>
@@ -1429,8 +1581,8 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
     ));
 
   return (
-    <div className="kawaiora-front" id="top">
-      <a className="skip" href="#gifts">
+    <div className="kawaiora-front" id="top" onClick={handleStorefrontClick}>
+      <a className="skip" href="/gifts">
         Skip to gifts
       </a>
 
@@ -1442,7 +1594,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
       </div>
 
       <header>
-        <a aria-label={`${brand.brandName} home`} className="brand" href="#top">
+        <a aria-label={`${brand.brandName} home`} className="brand" href="/">
           <img alt={brand.brandName} height={190} src={brand.logoUrl} width={605} />
         </a>
 
@@ -1452,20 +1604,20 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
               <span aria-hidden="true" className="menu-mark" /> Shop
             </summary>
             <div className="menu">
-              <a href="#shop">All gifts</a>
-              <a href="#occasion/Birthday">Birthday gifts</a>
-              <a href="#occasion/Anniversary">Anniversary gifts</a>
-              <a href="#occasion/Wedding">Wedding gifts</a>
-              <a href="#builder">Build a box</a>
+              <a href="/shop">All gifts</a>
+              <a href="/occasion/birthday">Birthday gifts</a>
+              <a href="/occasion/anniversary">Anniversary gifts</a>
+              <a href="/occasion/wedding">Wedding gifts</a>
+              <a href="/builder">Build a box</a>
             </div>
           </details>
-          <a className="delivery" href="#delivery">
+          <a className="delivery" href="/delivery">
             Delivery info
           </a>
         </nav>
 
         <div className="tools">
-          <a aria-label="Search gifts" className="icon" href="#search">
+          <a aria-label="Search gifts" className="icon" href="/search">
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <circle cx="10.5" cy="10.5" r="7.5" />
               <path d="m16 16 5.5 5.5" />
@@ -1475,7 +1627,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
           <a
             aria-label={hydrated ? `wishlist (${wishlistCount})` : 'Open your Kawaiora wishlist'}
             className="icon"
-            href="#wishlist"
+            href="/wishlist"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M12 21 3.5 12.5C-2 6 5 0 10 5l2 2 2-2c5-5 12 1 6.5 7.5Z" />
@@ -1505,7 +1657,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
           <a
             aria-label={hydrated ? `bag (${bagCount})` : 'Open your Kawaiora shopping bag'}
             className="icon"
-            href="#bag"
+            href="/bag"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M4 7h16l1 15H3L4 7Zm4 2V6a4 4 0 0 1 8 0v3" />
@@ -1563,10 +1715,10 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
               <p>{hero.subtitle}</p>
             </div>
             <div className="actions">
-              <a className="primary" href={hero.primaryButtonLink}>
+              <a className="primary" href={normalizeStorefrontHref(hero.primaryButtonLink, '/shop')}>
                 {hero.primaryButtonText}
               </a>{' '}
-              <a className="text-link" href={hero.secondaryButtonLink}>
+              <a className="text-link" href={normalizeStorefrontHref(hero.secondaryButtonLink, '/builder')}>
                 {hero.secondaryButtonText}
               </a>
             </div>
@@ -1585,7 +1737,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                     <a
                       aria-label={`View ${product.name}`}
                       className="gift-image-link"
-                      href={`#product/${product.id}`}
+                      href={`/product/${product.id}`}
                     >
                       <img
                         alt=""
@@ -1618,7 +1770,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                   </div>
                   <div className="gift-info">
                     <h3>
-                      <a href={`#product/${product.id}`}>{product.name}</a>
+                      <a href={`/product/${product.id}`}>{product.name}</a>
                     </h3>
                     <p className="price">
                       {money(product.price)}
@@ -1636,7 +1788,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                         </button>
                       ) : (
                         <>
-                          <a className="primary" href={`#buy/${product.id}`}>
+                          <a className="primary" href={`/buy/${product.id}`}>
                             Buy now
                           </a>
                           <button
@@ -1709,7 +1861,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                 <figcaption>
                   <strong>{look.alt}</strong>
                   {look.productId && productMap.has(look.productId) ? (
-                    <a href={`#product/${look.productId}`}>View product</a>
+                    <a href={`/product/${look.productId}`}>View product</a>
                   ) : null}
                 </figcaption>
               </figure>
@@ -1718,12 +1870,12 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
         </section>
 
         <section aria-label="Gifting at Kawaiora" className="service-strip">
-          <a href="#builder">
+          <a href="/builder">
             <span>Make it personal</span>
             <strong>Add a gift note to your box</strong>
             <b aria-hidden="true">↗</b>
           </a>
-          <a href="#offer-info">
+          <a href="/offers">
             <span>{promo ? 'Welcome offer' : 'Signature finish'}</span>
             <strong>{promo ? `${promo.offerLabel} with ${promo.code}` : 'Handcrafted gift wrapping'}</strong>
             <b aria-hidden="true">↓</b>
@@ -1912,7 +2064,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             <summary>Can I wear the bracelet every day?</summary>
             <p>
               Take it off before swimming, showering or exercising. For details about the finish of
-              a particular piece, <a href="#contact">ask Kawaiora</a>.
+              a particular piece, <a href="/contact">ask Kawaiora</a>.
             </p>
           </details>
           <details>
@@ -1934,13 +2086,13 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             <p>
               Delivery depends on the destination and the gifts you select. Include your PIN code
               when requesting an estimate. For an existing order, use{' '}
-              <a href="#track">order tracking</a>.
+              <a href="/track">order tracking</a>.
             </p>
           </details>
           <details>
             <summary>How do I build my own gift box?</summary>
             <p>
-              Open <a href="#builder">Build a Box</a>, select your gifts, add a personal note and
+              Open <a href="/builder">Build a Box</a>, select your gifts, add a personal note and
               add the box to your bag. Review the items and quantities before sending your order
               request.
             </p>
@@ -1950,7 +2102,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
 
       <footer className="store-footer">
         <div className="footer-brand">
-          <a aria-label="Kawaiora home" className="footer-home" href="#top">
+          <a aria-label="Kawaiora home" className="footer-home" href="/">
             <img
               alt={brand.brandName}
               height={52}
@@ -1989,18 +2141,18 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
           <div className="footer-columns">
             <section>
               <h3>Shop</h3>
-              <a href="#shop">All gifts</a>
+              <a href="/shop">All gifts</a>
               {products.slice(0, 2).map((p) => (
-                <a href={`#product/${p.id}`} key={p.id}>
+                <a href={`/product/${p.id}`} key={p.id}>
                   {p.name === 'Pink Crystal Tulip Bracelet' ? 'Tulip Bracelet' : p.name}
                 </a>
               ))}
-              <a href="#builder">Build a box</a>
-              <a href="#wishlist">Wishlist</a>
+              <a href="/builder">Build a box</a>
+              <a href="/wishlist">Wishlist</a>
             </section>
             <section id="offer-info">
               <h3>Reviews &amp; offers</h3>
-              <a href={`#product/${products[0]?.id || 'bloom'}`}>Bloom Hamper reviews</a>
+              <a href={`/product/${products[0]?.id || 'bloom'}`}>Bloom Hamper reviews</a>
               {promo ? (
                 <>
                   <p>
@@ -2022,25 +2174,25 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             </section>
             <section>
               <h3>Quick links</h3>
-              <a href="#about">About us</a>
-              <a href="#delivery">Shipping</a>
-              <a href="#returns">Returns &amp; refunds</a>
-              <a href="#privacy">Privacy policy</a>
-              <a href="#terms">Terms of service</a>
-              <a href="#corporate">Corporate gifting</a>
-              <a href="#track">Track an order</a>
-              <a href="#faqs">FAQs</a>
+              <a href="/about">About us</a>
+              <a href="/delivery">Shipping</a>
+              <a href="/returns">Returns &amp; refunds</a>
+              <a href="/privacy">Privacy policy</a>
+              <a href="/terms">Terms of service</a>
+              <a href="/corporate">Corporate gifting</a>
+              <a href="/track">Track an order</a>
+              <a href="/faqs">FAQs</a>
             </section>
           </div>
           <details>
             <summary>Shop by colour</summary>
-            <a href="#product/tulip">Pink &amp; gold · Tulip Bracelet</a>
+            <a href="/product/tulip">Pink &amp; gold · Tulip Bracelet</a>
           </details>
           <details>
             <summary>Shop by occasion</summary>
-            <a href="#occasion/Birthday">Birthday</a>
-            <a href="#occasion/Anniversary">Anniversary</a>
-            <a href="#occasion/Wedding">Wedding</a>
+            <a href="/occasion/birthday">Birthday</a>
+            <a href="/occasion/anniversary">Anniversary</a>
+            <a href="/occasion/wedding">Wedding</a>
           </details>
         </div>
       </footer>
@@ -2082,7 +2234,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                     Open Admin Dashboard
                   </Link>
                 ) : (
-                  <a className="primary" href="#track" onClick={() => accountPopupRef.current?.close()}>
+                  <a className="primary" href="/track" onClick={() => accountPopupRef.current?.close()}>
                     Track an order
                   </a>
                 )}
@@ -2097,7 +2249,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                 <Link className="primary" href="/login">
                   Continue to sign in
                 </Link>
-                <a className="account-privacy" href="#privacy" onClick={() => accountPopupRef.current?.close()}>
+                <a className="account-privacy" href="/privacy" onClick={() => accountPopupRef.current?.close()}>
                   Privacy policy
                 </a>
               </>
@@ -2158,7 +2310,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                       >
                         Add to bag
                       </button>
-                      <a className="primary" href={`#buy/${p.id}`}>
+                      <a className="primary" href={`/buy/${p.id}`}>
                         Buy now
                       </a>
                     </>
@@ -2181,7 +2333,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                 <p id="feedback" role="status">
                   {panelFeedback}
                 </p>
-                <a className="inline more" href="#bag">
+                <a className="inline more" href="/bag">
                   View bag
                 </a>
               </>
@@ -2194,7 +2346,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             ) : (
               <>
                 <p>Save a gift from its product page to find it here.</p>
-                <a className="primary more" href="#shop">
+                <a className="primary more" href="/shop">
                   Explore gifts
                 </a>
               </>
@@ -2273,7 +2425,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
             (bag.length === 0 ? (
               <>
                 <p>Your bag is empty.</p>
-                <a className="primary more" href="#shop">
+                <a className="primary more" href="/shop">
                   Shop gifts
                 </a>
               </>
@@ -2420,7 +2572,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
               </div>
 
               <div className="choices">
-                <a className="primary" href="#shop">
+                <a className="primary" href="/shop">
                   Continue shopping
                 </a>
                 <button className="inline" onClick={goHome} type="button">
@@ -2444,7 +2596,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                   <a className="primary" href={url.href} rel="noopener" target="_blank">
                     Continue to WhatsApp
                   </a>
-                  <a className="inline" href="#bag">
+                  <a className="inline" href="/bag">
                     Back to bag &amp; checkout
                   </a>
                 </div>
@@ -2508,7 +2660,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                     >
                       Check status on WhatsApp
                     </a>
-                    <a className="inline" href="#delivery">
+                    <a className="inline" href="/delivery">
                       Delivery info
                     </a>
                   </div>
@@ -2531,7 +2683,7 @@ export function KawaioraStorefront({ initialData }: { initialData?: LiveStorefro
                       {infoContent[infoKey].primaryCta!.label}
                     </a>
                   )}
-                  <a className="inline" href="#shop">
+                  <a className="inline" href="/shop">
                     Browse gifts
                   </a>
                 </div>

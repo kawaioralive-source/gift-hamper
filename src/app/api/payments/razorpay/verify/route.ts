@@ -66,13 +66,21 @@ export async function POST(request: NextRequest) {
     const sessionId = cookies().get('session_id')?.value;
     const order = await findOrder(requestedOrderId, razorpayOrderId);
     if (!order) return NextResponse.json({ success: false, error: 'Order not found.' }, { status: 404 });
-    if (!ownsOrder(order, user, sessionId)) return NextResponse.json({ success: false, error: 'You cannot verify payment for this order.' }, { status: 403 });
 
     const alreadyPaidThisPayment =
       String(order.payment_status || '').toLowerCase() === 'paid' &&
       String(order.payment_id || '') === paymentId;
     if (!alreadyPaidThisPayment && String(order.payment_id || '') !== razorpayOrderId) {
       return NextResponse.json({ success: false, error: 'The payment session does not match this order.' }, { status: 409 });
+    }
+
+    const wrongLoggedInUser =
+      user && order.user_id != null && String(order.user_id) !== String(user.id);
+    const guestCryptographicProof =
+      order.user_id == null &&
+      (alreadyPaidThisPayment || String(order.payment_id || '') === razorpayOrderId);
+    if (wrongLoggedInUser || (!ownsOrder(order, user, sessionId) && !guestCryptographicProof)) {
+      return NextResponse.json({ success: false, error: 'You cannot verify payment for this order.' }, { status: 403 });
     }
 
     const keyId = process.env.RAZORPAY_KEY_ID;

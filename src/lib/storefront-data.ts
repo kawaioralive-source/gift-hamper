@@ -1,6 +1,7 @@
 import { createAdminClient, isSupabaseAdminOffline } from '@/lib/supabase/admin';
 import { querySqlite } from '@/lib/sqlite';
 import { isSafeMediaUrl } from '@/lib/sanitize';
+import { normalizeStorefrontHref } from '@/lib/storefront-routes';
 import {
   DEFAULT_FREE_SHIPPING_THRESHOLD,
   DEFAULT_STOREFRONT_BRAND,
@@ -222,17 +223,15 @@ export async function getLiveStorefrontData(): Promise<LiveStorefrontData> {
       primaryButtonText: String(
         homeRow?.hero_primary_button_text || DEFAULT_STOREFRONT_HERO.primaryButtonText
       ).trim(),
-      primaryButtonLink:
-        homeRow?.hero_primary_button_link && String(homeRow.hero_primary_button_link).startsWith('#')
-          ? String(homeRow.hero_primary_button_link)
-          : DEFAULT_STOREFRONT_HERO.primaryButtonLink,
+      primaryButtonLink: homeRow?.hero_primary_button_link
+        ? normalizeStorefrontHref(String(homeRow.hero_primary_button_link), DEFAULT_STOREFRONT_HERO.primaryButtonLink)
+        : DEFAULT_STOREFRONT_HERO.primaryButtonLink,
       secondaryButtonText: String(
         homeRow?.hero_secondary_button_text || DEFAULT_STOREFRONT_HERO.secondaryButtonText
       ).trim(),
-      secondaryButtonLink:
-        homeRow?.hero_secondary_button_link && String(homeRow.hero_secondary_button_link).startsWith('#')
-          ? String(homeRow.hero_secondary_button_link)
-          : DEFAULT_STOREFRONT_HERO.secondaryButtonLink,
+      secondaryButtonLink: homeRow?.hero_secondary_button_link
+        ? normalizeStorefrontHref(String(homeRow.hero_secondary_button_link), DEFAULT_STOREFRONT_HERO.secondaryButtonLink)
+        : DEFAULT_STOREFRONT_HERO.secondaryButtonLink,
       imageUrl: isSafeMediaUrl(homeRow?.hero_image_url)
         ? homeRow.hero_image_url
         : DEFAULT_STOREFRONT_HERO.imageUrl,

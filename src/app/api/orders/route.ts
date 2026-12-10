@@ -9,6 +9,7 @@ import {
   DEFAULT_FREE_SHIPPING_THRESHOLD,
   STANDARD_SHIPPING_FEE,
   calculateOrderTotals,
+  normalizeIndianPhone,
 } from '@/lib/storefront-defaults';
 import { cookies } from 'next/headers';
 import { v4 as uuidv4 } from 'uuid';
@@ -204,7 +205,9 @@ export async function POST(request: NextRequest) {
 
     const customer_name = sanitizeText(body.customer_name || user?.name || (user as any)?.full_name || '');
     const customer_email = sanitizeEmail(body.customer_email || user?.email || '');
-    const customer_phone = sanitizeText(body.customer_phone || user?.phone || '');
+    const rawCustomerPhone = sanitizeText(body.customer_phone || user?.phone || '');
+    const normalizedPhone = normalizeIndianPhone(rawCustomerPhone);
+    const customer_phone = normalizedPhone.valid ? normalizedPhone.digits : rawCustomerPhone;
     const recipient_name = sanitizeText(body.recipient_name || customer_name);
     const recipient_phone = sanitizeText(body.recipient_phone || customer_phone);
 
@@ -242,9 +245,11 @@ export async function POST(request: NextRequest) {
     if (!customer_email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer_email)) {
       return NextResponse.json({ success: false, error: 'Please enter a valid email address.' }, { status: 400 });
     }
-    const phoneDigits = customer_phone.replace(/\D/g, '');
-    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-      return NextResponse.json({ success: false, error: 'Please enter a valid phone number.' }, { status: 400 });
+    if (!normalizedPhone.valid) {
+      return NextResponse.json(
+        { success: false, error: 'Please enter a valid 10-digit mobile number.' },
+        { status: 400 }
+      );
     }
     if (!addressLine1 || addressLine1.length < 5) {
       return NextResponse.json({ success: false, error: 'Please enter a complete delivery address.' }, { status: 400 });

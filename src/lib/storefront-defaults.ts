@@ -53,6 +53,19 @@ export interface LiveStorefrontData {
 export const DEFAULT_FREE_SHIPPING_THRESHOLD = 1999;
 export const STANDARD_SHIPPING_FEE = 99;
 
+export function normalizeIndianPhone(raw: string): { valid: boolean; digits: string; e164: string } {
+  const cleaned = String(raw || '').trim();
+  const digits = cleaned.replace(/\D/g, '');
+  const localMatch = digits.match(/^(?:91|0)?([6-9]\d{9})$/);
+  if (localMatch) {
+    return { valid: true, digits: localMatch[1], e164: `+91${localMatch[1]}` };
+  }
+  if (cleaned.startsWith('+') && !digits.startsWith('91') && digits.length >= 8 && digits.length <= 15) {
+    return { valid: true, digits, e164: `+${digits}` };
+  }
+  return { valid: false, digits, e164: '' };
+}
+
 export function calculateOrderTotals({
   subtotal,
   discountAmount = 0,
@@ -163,8 +176,8 @@ export const DEFAULT_STOREFRONT_HERO: StorefrontHero = {
   headlineLines: ['Little things.', 'Bigger happiness.'],
   subtitle: 'Gift hampers and keepsakes, packed with love.',
   primaryButtonText: 'Shop hampers',
-  primaryButtonLink: '#shop',
+  primaryButtonLink: '/shop',
   secondaryButtonText: 'Build your box',
-  secondaryButtonLink: '#builder',
+  secondaryButtonLink: '/builder',
   imageUrl: '/images/storefront/hero-desktop.jpg',
 };

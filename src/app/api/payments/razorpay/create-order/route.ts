@@ -38,12 +38,20 @@ function ownsOrder(order: any, user: any, sessionId?: string) {
 
 async function setPaymentOrderId(order: any, razorpayOrderId: string) {
   if (isSupabaseOffline()) {
-    const result = await executeSqlite('UPDATE orders SET payment_id = ? WHERE id = ?', [razorpayOrderId, order.id]);
+    const result = await executeSqlite(
+      "UPDATE orders SET payment_id = ?, payment_status = 'pending' WHERE id = ?",
+      [razorpayOrderId, order.id]
+    );
     if (!result.success) throw new Error('Could not save the payment session to the order.');
     return;
   }
   const supabase = createClient();
-  const { data, error } = await supabase.from('orders').update({ payment_id: razorpayOrderId }).eq('id', order.id).select('id').maybeSingle();
+  const { data, error } = await supabase
+    .from('orders')
+    .update({ payment_id: razorpayOrderId, payment_status: 'pending' })
+    .eq('id', order.id)
+    .select('id')
+    .maybeSingle();
   if (error) throw error;
   if (!data) throw new Error('Could not save the payment session to the order.');
 }
